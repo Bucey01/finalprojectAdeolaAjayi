@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<h1>Vulnerability Dashboard</h1>
+<div class="notice" role="note">
+  <strong>Placeholder data.</strong>
+  The figures below are placeholders. Real statistics will appear once NVD data
+  import and remediation tracking are built in later phases.
+</div>
+
+<section aria-labelledby="severity-heading">
+  <h2 id="severity-heading">Vulnerabilities by severity</h2>
+  <div class="stat-grid">
+    {% for label in severity_cards %}
+    <div class="stat-card severity-{{ label | lower }}">
+      <span class="stat-label">{{ label }}</span>
+      <span class="stat-value">&mdash;</span>
+      <span class="stat-hint">Placeholder</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section aria-labelledby="status-heading">
+  <h2 id="status-heading">Remediation status</h2>
+  <div class="stat-grid">
+    {% for label in status_cards %}
+    <div class="stat-card">
+      <span class="stat-label">{{ label }}</span>
+      <span class="stat-value">&mdash;</span>
+      <span class="stat-hint">Placeholder</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="two-col">
+  <div class="panel">
+    <h2>Overdue vulnerabilities</h2>
+    <p class="empty-state">Placeholder: vulnerabilities past their remediation deadline will be listed here.</p>
+  </div>
+  <div class="panel">
+    <h2>Highest-priority open vulnerabilities</h2>
+    <p class="empty-state">Placeholder: the top-ranked open vulnerabilities will be listed here.</p>
+  </div>
+</section>
+{% endblock %}

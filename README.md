@@ -6,9 +6,11 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phase 0 (project setup) is complete. No application
-> features have been built yet. Everything under
-> [Planned Implementation](#planned-implementation) is **planned, not built**.
+> **Current status:** Phase 1 (Flask application foundation) is complete: the
+> app runs, with a homepage, a dashboard layout with placeholder statistics,
+> error pages, and a health check. There is no database, login, or NVD data
+> yet. Everything under [Planned Implementation](#planned-implementation) is
+> **planned, not built**.
 
 ---
 
@@ -49,6 +51,34 @@ adopts the remediation-status workflow and the prioritization model:
 A standard NVD dashboard only *displays* CVE data. This application turns
 that data into a **managed remediation workflow**.
 
+### Final project requirements (Week 13 and Week 15 instructions)
+
+The Week 13 and Week 15 final project instructions and the instructor's
+feedback set these requirements, which this plan follows:
+
+| Requirement | Where it is in the plan |
+|-------------|-------------------------|
+| Differentiate through a **remediation-status workflow** | Phase 4 |
+| Differentiate through a **prioritization model** | Phase 5 |
+| An **Agent Skill** with reusable steps: **review vulnerability records**, **prioritize remediation**, and **draft a report** | First version in Phase 5, connected to the MCP server in Phase 7 |
+| The Agent Skill is **used during development** and that use is **documented** | Phases 5 to 9, recorded in `docs/agent-skill-usage.md` |
+| Graduate students **deploy the application on a public server** (no specific host required) | Phase 8 |
+
+### Deployment decision
+
+- **Preferred host: PythonAnywhere.** This choice is only confirmed once two
+  checks pass on the PythonAnywhere account:
+  1. **NVD API connectivity:** the app can reach
+     `https://services.nvd.nist.gov` from PythonAnywhere. Some hosting plans
+     restrict outbound internet access, so this must be tested, not assumed.
+  2. **Persistent SQLite storage:** the database file survives app reloads
+     and restarts.
+
+  These checks will be run before the NVD client is built (before Phase 3),
+  so a different host can be chosen early if either check fails.
+- **Separate from Mini Project 6.** The existing FHSU Mini Project 6 website
+  stays unchanged. The final project is developed and deployed separately.
+
 ## Feature Status
 
 | Feature | Status |
@@ -56,7 +86,15 @@ that data into a **managed remediation workflow**.
 | Project structure, virtual environment, dependencies | ✅ Completed (Phase 0) |
 | `.gitignore` protection for secrets, databases, and the venv | ✅ Completed (Phase 0) |
 | `.env.example` configuration template | ✅ Completed (Phase 0) |
-| Flask app factory, configuration, SQLite schema | ⏳ Planned |
+| Flask application factory | ✅ Completed (Phase 1) |
+| Development / testing / production configuration, secret-key checks | ✅ Completed (Phase 1) |
+| Homepage, base template with navigation, responsive CSS | ✅ Completed (Phase 1) |
+| Dashboard layout with placeholder statistics | ✅ Completed (Phase 1) |
+| Custom 404 and 500 error pages | ✅ Completed (Phase 1) |
+| `/health` health-check endpoint | ✅ Completed (Phase 1) |
+| Basic security headers | ✅ Completed (Phase 1) |
+| pytest test suite (15 tests) | ✅ Completed (Phase 1) |
+| SQLite schema | ⏳ Planned |
 | User authentication | ⏳ Planned |
 | NVD API integration | ⏳ Planned |
 | Remediation status tracking | ⏳ Planned |
@@ -65,7 +103,102 @@ that data into a **managed remediation workflow**.
 | Remediation notes and progress tracking | ⏳ Planned |
 | Severity and remediation-status dashboard | ⏳ Planned |
 | MCP server (graduate requirement) | ⏳ Planned |
-| Agent Skill (graduate requirement) | ⏳ Planned |
+| Agent Skill: review records, prioritize remediation, draft a report (graduate requirement) | ⏳ Planned |
+| Agent Skill usage log (`docs/agent-skill-usage.md`) | ⏳ Planned |
+| Public deployment (preferred: PythonAnywhere) | ⏳ Planned |
+
+## Phase 1: What Was Built
+
+### Application factory
+
+`create_app()` in `app/__init__.py` builds the app. It picks a configuration,
+checks it, registers the routes and error pages, and adds security headers.
+Using a factory means the tests can create a fresh app with the testing
+configuration, without any global app object.
+
+### Configuration (`app/config.py`)
+
+Settings come from environment variables, which `python-dotenv` loads from the
+git-ignored `.env` file. `FLASK_CONFIG` picks the environment:
+
+| Environment | Used for | Key settings |
+|-------------|----------|--------------|
+| `development` (default) | Local work | Debug on. If `SECRET_KEY` is missing, a random key is generated for that run only. |
+| `testing` | pytest | `TESTING` on, fixed test-only key |
+| `production` | Real deployment | Debug off, session cookie sent only over HTTPS. **Refuses to start** if `SECRET_KEY` is missing, a known placeholder (such as `change-me`), or shorter than 32 characters. |
+
+All environments set the session cookie to `HttpOnly` and `SameSite=Lax`.
+
+### Routes
+
+| URL | Page | File |
+|-----|------|------|
+| `/` | Homepage describing the project's features | `app/templates/index.html` |
+| `/dashboard` | Dashboard layout. Severity counts, status counts, overdue list, and top-priority list are **clearly labeled placeholders**. | `app/templates/dashboard.html` |
+| `/health` | JSON health check: `{"service": "vulnerability-dashboard", "status": "ok"}` | `app/routes.py` |
+| any unknown URL | Custom 404 page | `app/templates/errors/404.html` |
+| server error | Custom 500 page that never shows error details | `app/templates/errors/500.html` |
+
+Every page extends `app/templates/base.html`, which holds the navigation bar
+and footer. `app/static/css/style.css` is mobile-first: one column on phones,
+two on tablets, four on wide screens.
+
+### Security headers
+
+Every response carries:
+
+- `X-Content-Type-Options: nosniff`: stops the browser from guessing file types
+- `X-Frame-Options: DENY`: stops other sites from framing the app (clickjacking)
+- `Referrer-Policy: strict-origin-when-cross-origin`: limits what URLs leak to other sites
+- `Content-Security-Policy: default-src 'self'`: the browser only loads scripts, styles, and images from this app, which blocks most injected content. For this reason the templates use no inline styles or scripts.
+
+## Running the Application
+
+```bash
+source venv/bin/activate
+flask run                      # FLASK_APP=run.py is read from .env
+```
+
+Then open <http://127.0.0.1:5000>. Without a `.env` file, use
+`flask --app run.py run`.
+
+### On the university development server
+
+The server only listens on `127.0.0.1` (the server itself), so reach it from
+your own computer through an SSH tunnel:
+
+```bash
+# On your own computer:
+ssh -L 5000:127.0.0.1:5000 <username>@<dev-server-address>
+
+# Then, inside that SSH session:
+cd ~/finalprojectAdeolaAjayi
+source venv/bin/activate
+flask --app run.py run
+```
+
+Now open <http://127.0.0.1:5000> in the browser on your own computer.
+
+Do **not** run development mode with `--host 0.0.0.0`. Debug mode includes an
+interactive debugger that can run code, so it must never be reachable from the
+network.
+
+## Testing
+
+```bash
+source venv/bin/activate
+python -m pytest -v
+```
+
+The tests are in `tests/test_app.py`, with the shared app and client fixtures
+in `tests/conftest.py`. The 15 tests cover:
+
+- the application factory and each configuration,
+- production rejecting a missing, placeholder, or short secret key,
+- the homepage, navigation, dashboard placeholders, and stylesheet,
+- the health check,
+- the 404 page, and the 500 page hiding error details,
+- the security headers.
 
 ## Planned Implementation
 
@@ -115,14 +248,25 @@ Claude work with the tracked vulnerability data through defined tools:
 ### Agent Skill (graduate requirement)
 
 An **Agent Skill** will give an AI agent reusable, step-by-step instructions
-for vulnerability management work:
+for vulnerability management work. Following the instructor's feedback, it is
+built around three reusable steps:
 
-- reviewing vulnerability records,
-- prioritizing vulnerabilities,
-- identifying overdue or high-risk items,
-- drafting remediation reports.
+1. **Review vulnerability records:** check each tracked record for complete,
+   consistent data (CVE ID, severity, status, due date, notes).
+2. **Prioritize remediation:** rank open vulnerabilities with the
+   prioritization model, and flag overdue and high-risk items first.
+3. **Draft a report:** write a remediation report that summarizes status,
+   priorities, overdue items, and recommended next actions.
 
 The Agent Skill is designed to work with the MCP server's tools.
+
+**Used during development, not only at the end.** A first version of the
+skill is written in Phase 5, as soon as there are real vulnerability records
+and a prioritization model. From then on it is used during development, for
+example to review imported records, to check the ranking the prioritization
+model produces, and to draft progress reports. Each use is recorded in
+`docs/agent-skill-usage.md` with the date, the task, the step used, the
+outcome, and any change it led to in the skill or the app.
 
 **Both the MCP server and the Agent Skill are mandatory graduate-level
 requirements and will be demonstrated live during the final review.**
@@ -148,22 +292,32 @@ requirements and will be demonstrated live during the final review.**
 
 ## Project Structure
 
-Current structure (Phase 0):
+Current structure (Phase 1):
 
 ```
 finalprojectAdeolaAjayi/
-├── app/                  # Flask application package
-│   ├── __init__.py       # Placeholder; application factory comes in Phase 1
-│   ├── templates/        # Jinja2 HTML templates
+├── app/                      # Flask application package
+│   ├── __init__.py           # Application factory: create_app()
+│   ├── config.py             # Development / testing / production settings
+│   ├── routes.py             # Homepage, dashboard, and /health
+│   ├── errors.py             # 404 and 500 error handlers
+│   ├── templates/
+│   │   ├── base.html         # Shared layout: navigation and footer
+│   │   ├── index.html        # Homepage
+│   │   ├── dashboard.html    # Dashboard with placeholder statistics
+│   │   └── errors/           # 404.html and 500.html
 │   └── static/
-│       ├── css/          # Stylesheets
-│       └── js/           # Client-side scripts
-├── docs/                 # Project documentation
-├── instance/             # SQLite database lives here (git-ignored)
-├── tests/                # pytest test suite
-├── venv/                 # Python virtual environment (git-ignored)
-├── .env.example          # Template for environment variables (committed)
-├── .env                  # Real secrets (you create it; git-ignored)
+│       ├── css/style.css     # Responsive styles
+│       └── js/               # Client-side scripts (none yet)
+├── docs/                     # Project documentation
+├── instance/                 # SQLite database will live here (git-ignored)
+├── tests/
+│   ├── conftest.py           # pytest fixtures: app and test client
+│   └── test_app.py           # Phase 1 tests
+├── venv/                     # Python virtual environment (git-ignored)
+├── run.py                    # Entry point for `flask run`
+├── .env.example              # Template for environment variables (committed)
+├── .env                      # Real secrets (you create it; git-ignored)
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -183,7 +337,9 @@ pip install -r requirements.txt
 
 # 3. Create your local configuration
 cp .env.example .env
-# Edit .env: set SECRET_KEY and (optionally) NVD_API_KEY
+# Edit .env: set SECRET_KEY and (optionally) NVD_API_KEY.
+# Generate a strong SECRET_KEY with:
+python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 An NVD API key is free: <https://nvd.nist.gov/developers/request-an-api-key>.
@@ -204,14 +360,21 @@ Only `.env.example`, which holds placeholder values, is committed.
 | Phase | Description                                                        | Status      |
 |-------|--------------------------------------------------------------------|-------------|
 | 0     | Project structure, environment, documentation                      | ✅ Complete  |
-| 1     | Flask app factory, configuration, SQLite schema                    | Not started |
-| 2     | User authentication                                                | Not started |
+| 1     | Flask app factory, configuration, pages, error handling, tests     | ✅ Complete  |
+| 2     | SQLite schema and user authentication                              | Not started |
 | 3     | NVD API client and data import                                     | Not started |
 | 4     | Remediation workflow: status, deadlines, overdue detection, notes  | Not started |
-| 5     | Risk-based prioritization and remediation dashboard                | Not started |
+| 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | Not started |
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | Not started |
-| 7     | Agent Skill (review, prioritize, flag overdue, draft reports)      | Not started |
-| 8     | Testing, security review, final documentation, live demo prep      | Not started |
+| 7     | Agent Skill connected to the MCP tools, refined from its use log   | Not started |
+| 8     | Public deployment (preferred: PythonAnywhere)                      | Not started |
+| 9     | Testing, security review, final documentation, live demo prep      | Not started |
+
+**Checkpoint before Phase 3:** test NVD API connectivity and SQLite
+persistence on PythonAnywhere (see [Deployment decision](#deployment-decision)).
+
+**From Phase 5 on:** use the Agent Skill during development and record each
+use in `docs/agent-skill-usage.md`.
 
 ## Use of Claude Code
 
@@ -222,6 +385,12 @@ coding assistant that runs in the terminal. How it is used:
   environment, `requirements.txt`, `.gitignore`, `.env.example`, and this
   README, and checked that the environment works. It then updated the README
   with the instructor feedback and the planned implementation.
+- **Phase 1:** from my written requirements, Claude Code wrote the
+  application factory, the three configurations and the production
+  secret-key check, the routes, templates, CSS, error pages, health check,
+  security headers, and the pytest suite. It ran the tests, started the app
+  to check each route in a real server, confirmed that production refuses
+  placeholder keys, and updated this README.
 - **Process:** work is done one phase at a time. I review each phase's output
   before moving on, and I make all commits and pushes to GitHub myself after
   that review.

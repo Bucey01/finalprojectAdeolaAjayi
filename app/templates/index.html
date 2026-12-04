@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+  <h1>Cybersecurity Vulnerability Tracking Dashboard</h1>
+  <p class="lead">
+    Track software vulnerabilities (CVEs) from discovery to remediation.
+    Prioritize by risk, set remediation deadlines, and see what is overdue.
+  </p>
+  <a class="button" href="{{ url_for('main.dashboard') }}">Open the dashboard</a>
+</section>
+
+<section class="features">
+  <h2>What this dashboard will do</h2>
+  <div class="card-grid">
+    <article class="card">
+      <h3>Remediation status tracking</h3>
+      <p>Move each vulnerability through Open, In Progress, Mitigated / Resolved, or Accepted Risk.</p>
+    </article>
+    <article class="card">
+      <h3>Risk-based prioritization</h3>
+      <p>Rank vulnerabilities by a priority score that goes beyond the raw CVSS base score.</p>
+    </article>
+    <article class="card">
+      <h3>Deadlines and overdue alerts</h3>
+      <p>Give each vulnerability a due date and flag anything past due that is not resolved.</p>
+    </article>
+    <article class="card">
+      <h3>Remediation notes</h3>
+      <p>Keep a time-stamped history of the actions taken on each vulnerability.</p>
+    </article>
+  </div>
+  <p class="note">These features are planned for later phases. This page and the dashboard layout are Phase 1.</p>
+</section>
+{% endblock %}
