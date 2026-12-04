@@ -1,0 +1,13 @@
+# Core web framework (includes Werkzeug for password hashing and Jinja2 templates)
+Flask==3.1.3
+
+# HTTP client for the NVD CVE API 2.0
+requests==2.34.2
+
+# Loads settings (SECRET_KEY, NVD_API_KEY) from a local .env file
+python-dotenv==1.2.4
+
+# Testing
+pytest==9.2.0
+
+# SQLite is accessed through Python's built-in sqlite3 module (no extra package needed).
