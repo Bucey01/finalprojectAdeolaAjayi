@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Register &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<section class="form-card">
+  <h1>Create an account</h1>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" value="{{ username }}"
+           autocomplete="username" required autofocus
+           minlength="3" maxlength="30" aria-describedby="username-help">
+    <p id="username-help" class="field-help">3 to 30 characters: letters, numbers, dots, dashes, or underscores.</p>
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password"
+           autocomplete="new-password" required minlength="12" maxlength="128"
+           aria-describedby="password-help">
+    <p id="password-help" class="field-help">At least 12 characters.</p>
+
+    <label for="confirm_password">Confirm password</label>
+    <input id="confirm_password" name="confirm_password" type="password"
+           autocomplete="new-password" required>
+
+    <button type="submit" class="button">Create account</button>
+  </form>
+  <p class="form-footer">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</section>
+{% endblock %}

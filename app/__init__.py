@@ -7,11 +7,13 @@ from flask import Flask
 from app.config import config_by_name
 
 
-def create_app(config_name=None):
+def create_app(config_name=None, overrides=None):
     """Application factory: build and return a configured Flask app.
 
     config_name is "development", "testing", or "production". When it is not
     given, the FLASK_CONFIG environment variable decides (default: development).
+    overrides is an optional dict of settings; tests use it to point DATABASE
+    at a temporary file.
     """
     config_name = config_name or os.environ.get("FLASK_CONFIG", "development")
     if config_name not in config_by_name:
@@ -22,11 +24,19 @@ def create_app(config_name=None):
 
     app = Flask(__name__)
     app.config.from_object(config_class)
+    if overrides:
+        app.config.update(overrides)
 
-    from app.routes import main_bp
+    from app import csrf, db
+    from app.auth import auth_bp
     from app.errors import register_error_handlers
+    from app.routes import main_bp
+
+    db.init_app(app)    # open/close connections, create tables if missing
+    csrf.init_app(app)  # every POST must carry a valid CSRF token
 
     app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp)
     register_error_handlers(app)
 
     @app.after_request

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Log in &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<section class="form-card">
+  <h1>Log in</h1>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" value="{{ username }}"
+           autocomplete="username" required autofocus>
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password"
+           autocomplete="current-password" required>
+
+    <button type="submit" class="button">Log in</button>
+  </form>
+  <p class="form-footer">No account yet? <a href="{{ url_for('auth.register') }}">Register</a></p>
+</section>
+{% endblock %}

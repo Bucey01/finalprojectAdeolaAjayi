@@ -7,10 +7,13 @@ the git-ignored .env file. Pick an environment with FLASK_CONFIG
 
 import os
 import secrets
+from datetime import timedelta
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Values that look like a secret key but are not real secrets.
 PLACEHOLDER_SECRET_KEYS = {"change-me", "changeme", "secret", "dev", "your-secret-key"}
@@ -22,6 +25,15 @@ class Config:
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "")
     APP_NAME = "Cybersecurity Vulnerability Tracking Dashboard"
+
+    # SQLite file. A relative DATABASE_PATH is relative to the project folder.
+    # The default lives in instance/, which Git ignores.
+    DATABASE = os.path.join(
+        PROJECT_ROOT, os.environ.get("DATABASE_PATH") or "instance/vuln_tracker.db"
+    )
+
+    # Logged-in sessions expire after 2 hours.
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=2)
 
     # Session cookie hardening: hidden from JavaScript, not sent on cross-site requests.
     SESSION_COOKIE_HTTPONLY = True

@@ -2,6 +2,8 @@
 
 from flask import Blueprint, jsonify, render_template
 
+from app.auth import login_required
+
 main_bp = Blueprint("main", __name__)
 
 
@@ -12,6 +14,7 @@ def index():
 
 
 @main_bp.route("/dashboard")
+@login_required
 def dashboard():
     """Dashboard with placeholder statistics. Real data arrives in later phases."""
     severity_cards = ["Critical", "High", "Medium", "Low"]

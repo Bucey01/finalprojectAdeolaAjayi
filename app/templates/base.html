@@ -15,13 +15,37 @@
       <ul class="nav-links">
         <li><a href="{{ url_for('main.index') }}"
                {% if request.endpoint == 'main.index' %}class="active" aria-current="page"{% endif %}>Home</a></li>
-        <li><a href="{{ url_for('main.dashboard') }}"
-               {% if request.endpoint == 'main.dashboard' %}class="active" aria-current="page"{% endif %}>Dashboard</a></li>
+        {% if g.user %}
+          <li><a href="{{ url_for('main.dashboard') }}"
+                 {% if request.endpoint == 'main.dashboard' %}class="active" aria-current="page"{% endif %}>Dashboard</a></li>
+          <li class="nav-user">Signed in as <strong>{{ g.user.username }}</strong></li>
+          <li>
+            <form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="link-button">Log out</button>
+            </form>
+          </li>
+        {% else %}
+          <li><a href="{{ url_for('auth.login') }}"
+                 {% if request.endpoint == 'auth.login' %}class="active" aria-current="page"{% endif %}>Log in</a></li>
+          <li><a href="{{ url_for('auth.register') }}"
+                 {% if request.endpoint == 'auth.register' %}class="active" aria-current="page"{% endif %}>Register</a></li>
+        {% endif %}
       </ul>
     </nav>
   </header>
 
   <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
     {% block content %}{% endblock %}
   </main>
 

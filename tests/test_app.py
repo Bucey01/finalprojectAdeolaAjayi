@@ -12,8 +12,8 @@ def test_testing_config_is_used(app):
     assert app.config["TESTING"] is True
 
 
-def test_development_config_has_debug_and_a_secret_key():
-    app = create_app("development")
+def test_development_config_has_debug_and_a_secret_key(db_path):
+    app = create_app("development", {"DATABASE": db_path})
     assert app.config["DEBUG"] is True
     assert app.config["SECRET_KEY"]
 
@@ -30,9 +30,9 @@ def test_production_rejects_missing_or_placeholder_secret_key(monkeypatch, bad_k
         create_app("production")
 
 
-def test_production_accepts_a_strong_secret_key(monkeypatch):
+def test_production_accepts_a_strong_secret_key(monkeypatch, db_path):
     monkeypatch.setattr(ProductionConfig, "SECRET_KEY", "a" * 64)
-    app = create_app("production")
+    app = create_app("production", {"DATABASE": db_path})
     assert app.config["DEBUG"] is False
     assert app.config["SESSION_COOKIE_SECURE"] is True
 
@@ -45,13 +45,16 @@ def test_homepage_loads(client):
     assert b"Cybersecurity Vulnerability Tracking Dashboard" in response.data
 
 
-def test_navigation_links_are_present(client):
+def test_navigation_links_for_visitors(client):
     html = client.get("/").data
     assert b'href="/"' in html
-    assert b'href="/dashboard"' in html
+    assert b'href="/auth/login"' in html
+    assert b'href="/auth/register"' in html
 
 
-def test_dashboard_shows_labeled_placeholders(client):
+def test_dashboard_shows_labeled_placeholders(client, auth):
+    auth.register()
+    auth.login()
     response = client.get("/dashboard")
     assert response.status_code == 200
     for label in [b"Critical", b"High", b"Medium", b"Low", b"Open", b"Overdue"]:

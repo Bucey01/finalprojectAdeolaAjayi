@@ -123,6 +123,54 @@ h2 { font-size: 1.2rem; margin-top: 2rem; }
 .two-col { display: grid; gap: 1rem; grid-template-columns: 1fr; margin-top: 2rem; }
 .empty-state { color: var(--muted); font-style: italic; margin-bottom: 0; }
 
+/* ---- Navigation: logged-in user and log-out button ---- */
+.nav-links { align-items: center; flex-wrap: wrap; }
+.nav-user { color: #c9d4e5; padding: 0.4rem 0.5rem; font-size: 0.9rem; }
+.inline-form { margin: 0; }
+.link-button {
+  font: inherit;
+  color: #c9d4e5;
+  background: none;
+  border: 0;
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.link-button:hover, .link-button:focus-visible { color: #fff; background: rgba(255, 255, 255, 0.1); }
+
+/* ---- Flash messages ---- */
+.flash-list { display: grid; gap: 0.5rem; margin-bottom: 1.5rem; }
+.flash { padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid; }
+.flash-success { background: #edf7ee; border-color: #b7dcb9; color: #1d5a20; }
+.flash-error   { background: #fdeeee; border-color: #f0bcbc; color: #8a1c17; }
+.flash-info    { background: #eef4ff; border-color: #c4d6f5; color: var(--primary-dark); }
+
+/* ---- Forms ---- */
+.form-card {
+  max-width: 420px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 2rem 1.5rem;
+  box-shadow: var(--shadow);
+}
+.form-card label { display: block; font-weight: 600; margin-top: 1rem; }
+.form-card input {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.form-card input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+.form-card button { margin-top: 1.5rem; width: 100%; border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+.field-help { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.form-footer { margin-bottom: 0; text-align: center; color: var(--muted); }
+.welcome { color: var(--muted); margin-top: -0.5rem; }
+
 /* ---- Error pages ---- */
 .error-page { text-align: center; padding: 3rem 1rem; }
 .error-code { font-size: 4rem; font-weight: 800; color: var(--primary); margin: 0; }
