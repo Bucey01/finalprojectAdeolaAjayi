@@ -56,7 +56,9 @@ def login_required(view):
     def wrapped_view(**kwargs):
         if g.user is None:
             flash("Please log in to view that page.", "info")
-            return redirect(url_for("auth.login", next=request.path))
+            # Only return to pages: a form address such as /import cannot be opened.
+            next_url = request.path if request.method == "GET" else None
+            return redirect(url_for("auth.login", next=next_url))
         return view(**kwargs)
     return wrapped_view
 

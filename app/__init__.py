@@ -31,12 +31,14 @@ def create_app(config_name=None, overrides=None):
     from app.auth import auth_bp
     from app.errors import register_error_handlers
     from app.routes import main_bp
+    from app.vulnerability_routes import vulnerabilities_bp
 
     db.init_app(app)    # open/close connections, create tables if missing
     csrf.init_app(app)  # every POST must carry a valid CSRF token
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(vulnerabilities_bp)
     register_error_handlers(app)
 
     @app.after_request

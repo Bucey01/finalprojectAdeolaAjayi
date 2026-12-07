@@ -171,6 +171,34 @@ h2 { font-size: 1.2rem; margin-top: 2rem; }
 .form-footer { margin-bottom: 0; text-align: center; color: var(--muted); }
 .welcome { color: var(--muted); margin-top: -0.5rem; }
 
+/* ---- Vulnerability search and list ---- */
+.search-form { margin-bottom: 1.5rem; }
+.search-form label { font-weight: 600; }
+.search-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.35rem; }
+.search-row input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.search-row input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+button.button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+
+.cve-card { margin-bottom: 1rem; }
+.cve-title { margin: 0; font-size: 1.1rem; }
+.cve-title a { color: var(--primary); }
+.cve-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; font-size: 0.9rem; }
+.card .cve-description { color: var(--text); margin-bottom: 1rem; overflow-wrap: anywhere; }
+
+.badge { color: #fff; background: #5b6676; padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.badge-critical { background: var(--critical); }
+.badge-high { background: #b84a0a; }
+.badge-medium { background: #8a6700; }
+.badge-low { background: var(--low); }
+.badge-exploited { background: #4a1d6e; }
+
 /* ---- Error pages ---- */
 .error-page { text-align: center; padding: 3rem 1rem; }
 .error-code { font-size: 4rem; font-weight: 800; color: var(--primary); margin: 0; }

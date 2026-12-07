@@ -1,0 +1,15 @@
+{# Shared by the search and list pages. Expects a variable named cve. #}
+<h2 class="cve-title">
+  <a href="https://nvd.nist.gov/vuln/detail/{{ cve.cve_id }}" target="_blank" rel="noopener noreferrer">{{ cve.cve_id }}</a>
+</h2>
+<p class="cve-meta">
+  <span class="badge badge-{{ cve.severity | lower }}">{{ cve.severity | capitalize }}</span>
+  {% if cve.cvss_score is not none %}
+    <span>CVSS {{ cve.cvss_version }}: <strong>{{ cve.cvss_score }}</strong></span>
+  {% else %}
+    <span>No CVSS score yet</span>
+  {% endif %}
+  <span>Published {{ cve.published }}</span>
+  {% if cve.known_exploited %}<span class="badge badge-exploited">Known exploited</span>{% endif %}
+</p>
+<p class="cve-description">{{ cve.description }}</p>

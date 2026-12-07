@@ -18,6 +18,10 @@
         {% if g.user %}
           <li><a href="{{ url_for('main.dashboard') }}"
                  {% if request.endpoint == 'main.dashboard' %}class="active" aria-current="page"{% endif %}>Dashboard</a></li>
+          <li><a href="{{ url_for('vulnerabilities.index') }}"
+                 {% if request.endpoint == 'vulnerabilities.index' %}class="active" aria-current="page"{% endif %}>Vulnerabilities</a></li>
+          <li><a href="{{ url_for('vulnerabilities.search') }}"
+                 {% if request.endpoint == 'vulnerabilities.search' %}class="active" aria-current="page"{% endif %}>Search NVD</a></li>
           <li class="nav-user">Signed in as <strong>{{ g.user.username }}</strong></li>
           <li>
             <form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">
@@ -51,7 +55,7 @@
 
   <footer class="site-footer">
     <div class="container">
-      {{ config.APP_NAME }} &middot; Vulnerability data source (planned): NIST National Vulnerability Database
+      {{ config.APP_NAME }} &middot; This product uses the NVD API but is not endorsed or certified by the NVD.
     </div>
   </footer>
 </body>

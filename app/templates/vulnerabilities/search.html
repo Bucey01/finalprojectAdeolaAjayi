@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Search NVD &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<h1>Search NVD</h1>
+
+<form class="search-form" method="get" role="search">
+  <label for="q">CVE ID or keyword</label>
+  <div class="search-row">
+    <input id="q" name="q" type="search" value="{{ query }}" maxlength="100"
+           placeholder="CVE-2021-44228 or openssl" required>
+    <button type="submit" class="button">Search</button>
+  </div>
+</form>
+
+{% if error %}
+  <div class="flash flash-error" role="alert">{{ error }}</div>
+{% elif query and not results %}
+  <p>No vulnerabilities found for <strong>{{ query }}</strong>.</p>
+{% elif results %}
+  <p class="note">Showing {{ results | length }} {{ "result" if results | length == 1 else "results, newest first" }}.</p>
+  {% for cve in results %}
+    <article class="card cve-card">
+      {% include "vulnerabilities/_cve_details.html" %}
+      {% if cve.cve_id in tracked %}
+        <p class="note">&#10003; Already tracked</p>
+      {% else %}
+        <form method="post" action="{{ url_for('vulnerabilities.import_cve') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="cve_id" value="{{ cve.cve_id }}">
+          <button type="submit" class="button" aria-label="Track {{ cve.cve_id }}">Track this vulnerability</button>
+        </form>
+      {% endif %}
+    </article>
+  {% endfor %}
+{% endif %}
+{% endblock %}

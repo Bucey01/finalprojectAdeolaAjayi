@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Tracked vulnerabilities &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<h1>Tracked vulnerabilities</h1>
+
+{% if vulnerabilities %}
+  <p class="note">You are tracking {{ vulnerabilities | length }} {{ "vulnerability" if vulnerabilities | length == 1 else "vulnerabilities" }}.</p>
+  {% for cve in vulnerabilities %}
+    <article class="card cve-card">
+      {% include "vulnerabilities/_cve_details.html" %}
+      <p class="note">Imported {{ cve.imported_at }} UTC</p>
+    </article>
+  {% endfor %}
+{% else %}
+  <div class="panel">
+    <p>You are not tracking any vulnerabilities yet.</p>
+    <a class="button" href="{{ url_for('vulnerabilities.search') }}">Search NVD</a>
+  </div>
+{% endif %}
+{% endblock %}

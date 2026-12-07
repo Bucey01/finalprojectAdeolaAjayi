@@ -7,8 +7,9 @@
 <p class="welcome">Welcome, {{ g.user.username }}.</p>
 <div class="notice" role="note">
   <strong>Placeholder data.</strong>
-  The figures below are placeholders. Real statistics will appear once NVD data
-  import and remediation tracking are built in later phases.
+  The figures below are placeholders until remediation tracking is built. Your
+  imported CVEs are on the
+  <a href="{{ url_for('vulnerabilities.index') }}">Vulnerabilities</a> page.
 </div>
 
 <section aria-labelledby="severity-heading">

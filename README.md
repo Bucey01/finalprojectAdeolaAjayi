@@ -6,11 +6,10 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phases 1 and 2 are complete, and Phase 3 is in progress:
-> the NVD client works but is not connected to any page yet. The app runs with a
-> homepage, error pages, a health check, a SQLite database, and user accounts
-> (register, log in, log out). The dashboard requires login and still shows
-> placeholder statistics. Features marked ⏳ in the table below and under
+> **Current status:** Phases 1 to 3 are complete. Users can register, log in,
+> search live NVD data by CVE ID or keyword, and import CVEs into their own
+> tracked list. The dashboard still shows placeholder statistics. Features
+> marked ⏳ in the table below and under
 > [Planned Implementation](#planned-implementation) are **not built yet**.
 
 ---
@@ -105,9 +104,10 @@ feedback set these requirements, which this plan follows:
 | Server-side form validation and CSRF protection | ✅ Completed (Phase 2) |
 | Session management and login-protected dashboard | ✅ Completed (Phase 2) |
 | NVD API client: look up by CVE ID, search by keyword | ✅ Completed (Phase 3.1) |
-| pytest test suite (78 tests) | ✅ Completed so far |
-| Vulnerability and remediation tables | ⏳ Planned |
-| NVD search and import pages | ⏳ Planned |
+| `vulnerabilities` table with a separate list for each user | ✅ Completed (Phase 3.2) |
+| NVD search, import, and tracked-list pages | ✅ Completed (Phase 3.2) |
+| pytest test suite (100 tests) | ✅ Completed so far |
+| Search and filter within the tracked list | ⏳ Planned |
 | Remediation status tracking | ⏳ Planned |
 | Risk-based prioritization | ⏳ Planned |
 | Remediation deadlines and overdue identification | ⏳ Planned |
@@ -176,7 +176,7 @@ Every response carries:
   `flask --app run.py init-db`. Both are safe to repeat: `CREATE TABLE IF NOT
   EXISTS` keeps existing data.
 - Phase 2 has one table, `users`: `id`, `username` (unique, case-insensitive),
-  `password_hash`, and `created_at`. Vulnerability tables come in later phases.
+  `password_hash`, and `created_at`. Phase 3 adds the `vulnerabilities` table.
 - Every query uses `?` placeholders, never string formatting, so user input
   cannot change the SQL (prevents SQL injection).
 
@@ -227,7 +227,7 @@ Another website cannot read the token, so it cannot build a valid request.
 This is about 30 lines of code with no extra package, so every step can be
 explained.
 
-## Phase 3: What Has Been Built So Far
+## Phase 3: What Was Built
 
 ### NVD client (`app/nvd.py`)
 
@@ -258,6 +258,33 @@ Design decisions, based on what the real API returned:
   is safe to show users.
 - **API key:** optional, read from `NVD_API_KEY` in `.env`, and sent as a header
   so that it never appears in a URL.
+
+### Tracked vulnerabilities (`app/vulnerabilities.py`, `app/vulnerability_routes.py`)
+
+| URL | Method | Purpose |
+|-----|--------|---------|
+| `/vulnerabilities/` | GET | The user's tracked vulnerabilities |
+| `/vulnerabilities/search?q=...` | GET | Search NVD by CVE ID or keyword; saves nothing |
+| `/vulnerabilities/import` | POST only | Add one CVE to the user's list |
+
+All three require login. The code has two layers: `vulnerabilities.py` holds
+the database functions, and `vulnerability_routes.py` handles the web pages.
+The database functions contain no web code, so that the MCP server can reuse
+them.
+
+Design decisions:
+
+- **Each user has a separate list.** The app will be public with open
+  registration, so a shared list would let any visitor change the data. Every
+  query filters by `user_id`, which comes from the session, never from a form.
+- **The server fetches the details again on import.** The form sends only the
+  CVE ID. If it also sent the score, a user could edit it and save false data.
+- **No duplicates:** `UNIQUE (user_id, cve_id)` in the database means that a user
+  tracks each CVE once, while different users can track the same CVE.
+- **Imports are a snapshot.** A CVE's score is stored as it was when imported and
+  is not refreshed automatically.
+- **Escaped output:** Jinja escapes all text from users and from NVD, so a
+  description containing HTML is shown as text (prevents cross-site scripting).
 
 ## Running the Application
 
@@ -318,7 +345,7 @@ python -m pytest -v
 Every test gets its own temporary database file, so the tests never touch
 the real database in `instance/`. The shared fixtures and login helpers are in
 `tests/conftest.py`. No test contacts NVD: the NVD tests use prepared responses,
-including a real one saved in `tests/data/`. There are 78 tests:
+including a real one saved in `tests/data/`. There are 100 tests:
 
 | File | Tests | What they cover |
 |------|-------|-----------------|
@@ -326,6 +353,7 @@ including a real one saved in `tests/data/`. There are 78 tests:
 | `tests/test_auth.py` | 28 | Registration and its validation rules, login success and failure, one generic login error, case-insensitive usernames, logout (POST only), protected dashboard, safe redirects after login, fresh session on login, cookie flags, deleted users, CSRF rejection |
 | `tests/test_db.py` | 8 | Table creation, re-running the schema keeps data, the `init-db` command, connection cleanup, passwords stored only as salted hashes, unique usernames, SQL injection attempt treated as plain text |
 | `tests/test_nvd.py` | 27 | CVE ID and keyword validation, parsing a real NVD response, choosing the CVSS score, CVEs without a score, newest-first search, optional API key, and every failure message |
+| `tests/test_vulnerabilities.py` | 22 | Login and CSRF required, search by ID and keyword, NVD errors shown, import, altered form data ignored, duplicates, missing scores, escaped output, separate lists for each user |
 
 ## Planned Implementation
 
@@ -420,7 +448,7 @@ requirements and will be demonstrated live during the final review.**
 
 ## Project Structure
 
-Current structure (Phase 3, in progress):
+Current structure (Phase 3):
 
 ```
 finalprojectAdeolaAjayi/
@@ -432,12 +460,15 @@ finalprojectAdeolaAjayi/
 │   ├── csrf.py               # CSRF token creation and checking
 │   ├── db.py                 # SQLite connection, init_db, `flask init-db`
 │   ├── nvd.py                # NVD API client
-│   ├── schema.sql            # Table definitions (users)
+│   ├── vulnerabilities.py    # Database functions for tracked CVEs
+│   ├── vulnerability_routes.py  # Search, import, and list pages
+│   ├── schema.sql            # Table definitions (users, vulnerabilities)
 │   ├── errors.py             # 400, 404, and 500 error handlers
 │   ├── templates/
 │   │   ├── base.html         # Shared layout: navigation, messages, footer
 │   │   ├── index.html        # Homepage
 │   │   ├── dashboard.html    # Dashboard with placeholder statistics
+│   │   ├── vulnerabilities/  # search.html, index.html, shared CVE details
 │   │   ├── auth/             # login.html and register.html
 │   │   └── errors/           # 400.html, 404.html, and 500.html
 │   └── static/
@@ -451,6 +482,7 @@ finalprojectAdeolaAjayi/
 │   ├── test_auth.py          # Registration, login, sessions, CSRF
 │   ├── test_db.py            # Database setup and password storage
 │   ├── test_nvd.py           # NVD client (no network needed)
+│   ├── test_vulnerabilities.py  # Search, import, and tracked list
 │   └── data/                 # Saved NVD response used by the tests
 ├── venv/                     # Python virtual environment (git-ignored)
 ├── run.py                    # Entry point for `flask run`
@@ -500,7 +532,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 0     | Project structure, environment, documentation                      | ✅ Complete  |
 | 1     | Flask app factory, configuration, pages, error handling, tests     | ✅ Complete  |
 | 2     | SQLite schema and user authentication                              | ✅ Complete  |
-| 3     | NVD API client and data import                                     | 🔄 In progress (client done) |
+| 3     | NVD API client and data import                                     | ✅ Complete  |
 | 4     | Remediation workflow: status, deadlines, overdue detection, notes  | Not started |
 | 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | Not started |
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | Not started |
@@ -540,6 +572,12 @@ coding assistant that runs in the terminal. How it is used:
   invalid API key returns 404, and that not every entry under `metrics` is a
   CVSS score. It then wrote the NVD client and 27 tests around those findings
   and checked the client with live lookups.
+- **Phase 3.2:** Claude Code wrote the `vulnerabilities` table, the database
+  functions, the search, import, and list pages, and 22 tests. It chose
+  separate lists for each user and explained why for my review. It also
+  fixed the login redirect from Phase 2: a logged-out form submission would
+  have led to an error page after login. It then searched and imported a real
+  CVE on a live server with a throwaway database.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site
