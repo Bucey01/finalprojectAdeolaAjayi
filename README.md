@@ -6,11 +6,12 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phases 1 and 2 are complete. The app runs with a
+> **Current status:** Phases 1 and 2 are complete, and Phase 3 is in progress:
+> the NVD client works but is not connected to any page yet. The app runs with a
 > homepage, error pages, a health check, a SQLite database, and user accounts
 > (register, log in, log out). The dashboard requires login and still shows
-> placeholder statistics: there is no NVD data yet. Everything under
-> [Planned Implementation](#planned-implementation) is **planned, not built**.
+> placeholder statistics. Features marked ⏳ in the table below and under
+> [Planned Implementation](#planned-implementation) are **not built yet**.
 
 ---
 
@@ -76,6 +77,11 @@ feedback set these requirements, which this plan follows:
 
   These checks will be run before the NVD client is built (before Phase 3),
   so a different host can be chosen early if either check fails.
+
+  *Update, December 7, 2026:* the NVD check passed. The SQLite file survived a
+  new console session and a web app reload; a later-day check is still
+  pending. Local development continues meanwhile, because a failure would
+  change the host, not the features.
 - **Separate from Mini Project 6.** The existing FHSU Mini Project 6 website
   stays unchanged. The final project is developed and deployed separately.
 
@@ -98,9 +104,10 @@ feedback set these requirements, which this plan follows:
 | Salted password hashing (Werkzeug, scrypt) | ✅ Completed (Phase 2) |
 | Server-side form validation and CSRF protection | ✅ Completed (Phase 2) |
 | Session management and login-protected dashboard | ✅ Completed (Phase 2) |
-| pytest test suite (51 tests) | ✅ Completed (Phases 1 and 2) |
+| NVD API client: look up by CVE ID, search by keyword | ✅ Completed (Phase 3.1) |
+| pytest test suite (78 tests) | ✅ Completed so far |
 | Vulnerability and remediation tables | ⏳ Planned |
-| NVD API integration | ⏳ Planned |
+| NVD search and import pages | ⏳ Planned |
 | Remediation status tracking | ⏳ Planned |
 | Risk-based prioritization | ⏳ Planned |
 | Remediation deadlines and overdue identification | ⏳ Planned |
@@ -220,6 +227,38 @@ Another website cannot read the token, so it cannot build a valid request.
 This is about 30 lines of code with no extra package, so every step can be
 explained.
 
+## Phase 3: What Has Been Built So Far
+
+### NVD client (`app/nvd.py`)
+
+The client only talks to NVD. It does not know about pages or the database, so
+it can be tested alone and reused later.
+
+| Function | Result |
+|----------|--------|
+| `fetch_cve("CVE-2021-44228")` | One CVE, or `None` if NVD has no such CVE |
+| `search_cves("openssl")` | Up to 20 matching CVEs, newest first |
+
+Each CVE is a simple dictionary: `cve_id`, `description`, `severity`,
+`cvss_score`, `cvss_version`, `published`, and `known_exploited`.
+
+Design decisions, based on what the real API returned:
+
+- **Newest first:** NVD lists the oldest matches first, so when there is more
+  than one page the client makes a second request for the last page.
+- **Which CVSS score:** a CVE can have several. The client prefers version 3.1,
+  then 3.0, 4.0, and 2.0, and the "Primary" assessment within a version.
+- **No score yet:** new CVEs often have none. They are `UNKNOWN`, never 0,
+  because 0 would suggest that the vulnerability is harmless.
+- **Known exploited:** true when NVD shows that CISA lists the CVE as exploited
+  in real attacks. This is planned as an input to the prioritization model.
+- **Input is checked first:** an invalid CVE ID or keyword never reaches NVD.
+- **Clear errors:** timeouts, connection failures, the request limit, a rejected
+  API key, and unreadable replies all become an `NVDError` with a message that
+  is safe to show users.
+- **API key:** optional, read from `NVD_API_KEY` in `.env`, and sent as a header
+  so that it never appears in a URL.
+
 ## Running the Application
 
 ```bash
@@ -278,13 +317,15 @@ python -m pytest -v
 
 Every test gets its own temporary database file, so the tests never touch
 the real database in `instance/`. The shared fixtures and login helpers are in
-`tests/conftest.py`. There are 51 tests:
+`tests/conftest.py`. No test contacts NVD: the NVD tests use prepared responses,
+including a real one saved in `tests/data/`. There are 78 tests:
 
 | File | Tests | What they cover |
 |------|-------|-----------------|
 | `tests/test_app.py` | 15 | App factory and configurations, production secret-key checks, pages, navigation, health check, 404 and 500 pages, security headers |
 | `tests/test_auth.py` | 28 | Registration and its validation rules, login success and failure, one generic login error, case-insensitive usernames, logout (POST only), protected dashboard, safe redirects after login, fresh session on login, cookie flags, deleted users, CSRF rejection |
 | `tests/test_db.py` | 8 | Table creation, re-running the schema keeps data, the `init-db` command, connection cleanup, passwords stored only as salted hashes, unique usernames, SQL injection attempt treated as plain text |
+| `tests/test_nvd.py` | 27 | CVE ID and keyword validation, parsing a real NVD response, choosing the CVSS score, CVEs without a score, newest-first search, optional API key, and every failure message |
 
 ## Planned Implementation
 
@@ -379,7 +420,7 @@ requirements and will be demonstrated live during the final review.**
 
 ## Project Structure
 
-Current structure (Phase 2):
+Current structure (Phase 3, in progress):
 
 ```
 finalprojectAdeolaAjayi/
@@ -390,6 +431,7 @@ finalprojectAdeolaAjayi/
 │   ├── auth.py               # Register, log in, log out, @login_required
 │   ├── csrf.py               # CSRF token creation and checking
 │   ├── db.py                 # SQLite connection, init_db, `flask init-db`
+│   ├── nvd.py                # NVD API client
 │   ├── schema.sql            # Table definitions (users)
 │   ├── errors.py             # 400, 404, and 500 error handlers
 │   ├── templates/
@@ -407,7 +449,9 @@ finalprojectAdeolaAjayi/
 │   ├── conftest.py           # Fixtures: app, client, temp database, login helpers
 │   ├── test_app.py           # App, pages, errors, headers
 │   ├── test_auth.py          # Registration, login, sessions, CSRF
-│   └── test_db.py            # Database setup and password storage
+│   ├── test_db.py            # Database setup and password storage
+│   ├── test_nvd.py           # NVD client (no network needed)
+│   └── data/                 # Saved NVD response used by the tests
 ├── venv/                     # Python virtual environment (git-ignored)
 ├── run.py                    # Entry point for `flask run`
 ├── .env.example              # Template for environment variables (committed)
@@ -456,7 +500,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 0     | Project structure, environment, documentation                      | ✅ Complete  |
 | 1     | Flask app factory, configuration, pages, error handling, tests     | ✅ Complete  |
 | 2     | SQLite schema and user authentication                              | ✅ Complete  |
-| 3     | NVD API client and data import                                     | Not started |
+| 3     | NVD API client and data import                                     | 🔄 In progress (client done) |
 | 4     | Remediation workflow: status, deadlines, overdue detection, notes  | Not started |
 | 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | Not started |
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | Not started |
@@ -491,6 +535,11 @@ coding assistant that runs in the terminal. How it is used:
   caught one bug in its own code (the `init-db` command ran without an
   application context), which it fixed. It then ran the full register, log in,
   and log out flow against a live server with a throwaway database.
+- **Phase 3.1:** Claude Code first queried the live NVD API to see its real
+  responses. That showed that keyword results come oldest first, that an
+  invalid API key returns 404, and that not every entry under `metrics` is a
+  CVSS score. It then wrote the NVD client and 27 tests around those findings
+  and checked the client with live lookups.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site

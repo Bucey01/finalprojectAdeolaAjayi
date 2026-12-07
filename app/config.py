@@ -32,6 +32,12 @@ class Config:
         PROJECT_ROOT, os.environ.get("DATABASE_PATH") or "instance/vuln_tracker.db"
     )
 
+    # NVD API. The key is optional; it raises the limit from 5 to 50 requests per 30 seconds.
+    NVD_API_KEY = os.environ.get("NVD_API_KEY", "")
+    NVD_API_URL = (
+        os.environ.get("NVD_API_URL") or "https://services.nvd.nist.gov/rest/json/cves/2.0"
+    )
+
     # Logged-in sessions expire after 2 hours.
     PERMANENT_SESSION_LIFETIME = timedelta(hours=2)
 
@@ -54,6 +60,7 @@ class DevelopmentConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     SECRET_KEY = "testing-only-key-not-used-anywhere-else"
+    NVD_API_KEY = ""  # tests never use a real key
 
 
 class ProductionConfig(Config):
