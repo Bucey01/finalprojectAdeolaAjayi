@@ -17,6 +17,10 @@ USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
 PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 128
 
+# After this many failed logins for one username, further attempts must wait.
+MAX_FAILED_LOGINS = 5
+LOGIN_WAIT_MINUTES = 15
+
 
 def validate_registration(username, password, confirm):
     """Return a list of error messages. An empty list means the input is valid."""
@@ -54,6 +58,36 @@ def find_user_id(username):
     """Return the ID of a user, or None. Used outside the website, where nobody logs in."""
     row = get_db().execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
     return row["id"] if row else None
+
+
+def start_login_attempt(username):
+    """Count this attempt. Return False if the username has too many recent failures.
+
+    The attempt is counted before the password is checked, in one SQL statement, so
+    many requests sent at the same moment cannot get past the limit. Unknown usernames
+    are counted too, so the limit does not reveal which usernames exist.
+    """
+    if not USERNAME_PATTERN.match(username):
+        return True  # no such user can exist, so there is nothing to protect or store
+    db = get_db()
+    db.execute(
+        "DELETE FROM login_attempts WHERE attempted_at <= datetime('now', ?)",
+        (f"-{LOGIN_WAIT_MINUTES} minutes",),
+    )
+    cursor = db.execute(
+        "INSERT INTO login_attempts (username) SELECT ?"
+        " WHERE (SELECT COUNT(*) FROM login_attempts WHERE username = ?) < ?",
+        (username, username, MAX_FAILED_LOGINS),
+    )
+    db.commit()
+    return cursor.rowcount == 1
+
+
+def clear_login_attempts(username):
+    """After a successful login, forget the earlier failures."""
+    db = get_db()
+    db.execute("DELETE FROM login_attempts WHERE username = ?", (username,))
+    db.commit()
 
 
 def login_required(view):
@@ -111,6 +145,14 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+
+        if not start_login_attempt(username):
+            flash(
+                f"Too many failed logins. Please wait {LOGIN_WAIT_MINUTES} minutes and try again.",
+                "error",
+            )
+            return render_template("auth/login.html", username=username), 429
+
         user = get_db().execute(
             "SELECT id, password_hash FROM users WHERE username = ?", (username,)
         ).fetchone()
@@ -120,6 +162,8 @@ def login():
         if user is None or not check_password_hash(user["password_hash"], password):
             flash("Invalid username or password.", "error")
             return render_template("auth/login.html", username=username), 401
+
+        clear_login_attempts(username)
 
         # Start a fresh session on login (prevents session fixation).
         session.clear()

@@ -2,7 +2,8 @@
 
 import pytest
 
-from app.auth import is_safe_next_url
+from app.auth import MAX_FAILED_LOGINS, is_safe_next_url
+from app.db import get_db
 
 
 # ---- Registration ----
@@ -79,6 +80,65 @@ def test_navigation_for_logged_in_user(client, auth):
     assert b"Signed in as" in html
     assert b"Log out" in html
     assert b'href="/dashboard"' in html
+
+
+# ---- Login limit ----
+
+def fail_logins(auth, times=MAX_FAILED_LOGINS, username="analyst"):
+    for _ in range(times):
+        assert auth.login(username=username, password="wrong-password-123").status_code == 401
+
+
+def test_login_is_blocked_after_too_many_failures(client, auth):
+    auth.register()
+    fail_logins(auth)
+    response = auth.login()  # even the correct password has to wait
+    assert response.status_code == 429
+    assert b"Too many failed logins" in response.data
+    assert client.get("/dashboard").status_code == 302  # not logged in
+
+
+def test_login_limit_ignores_upper_and_lower_case(auth):
+    auth.register()
+    fail_logins(auth, username="ANALYST")
+    assert auth.login(username="analyst").status_code == 429
+
+
+def test_login_limit_is_the_same_for_unknown_usernames(auth):
+    fail_logins(auth, username="nobody")
+    assert auth.login(username="nobody").status_code == 429
+
+
+def test_login_limit_does_not_affect_other_users(auth):
+    auth.register()
+    fail_logins(auth, username="someone-else")
+    assert auth.login().status_code == 302
+
+
+def test_successful_login_resets_the_limit(auth):
+    auth.register()
+    fail_logins(auth, times=MAX_FAILED_LOGINS - 1)
+    assert auth.login().status_code == 302
+    auth.logout()
+    fail_logins(auth, times=MAX_FAILED_LOGINS - 1)
+    assert auth.login().status_code == 302
+
+
+def test_login_works_again_after_the_waiting_time(app, auth):
+    auth.register()
+    fail_logins(auth)
+    assert auth.login().status_code == 429  # a blocked attempt does not extend the wait
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE login_attempts SET attempted_at = datetime('now', '-15 minutes')")
+        db.commit()
+    assert auth.login().status_code == 302
+
+
+def test_impossible_usernames_are_not_stored(app, auth):
+    fail_logins(auth, times=1, username="x" * 5000)
+    with app.app_context():
+        assert get_db().execute("SELECT COUNT(*) FROM login_attempts").fetchone()[0] == 0
 
 
 # ---- Protected routes and sessions ----

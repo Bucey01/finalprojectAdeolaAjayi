@@ -106,3 +106,10 @@ def test_security_headers_are_set(client):
     assert headers["X-Content-Type-Options"] == "nosniff"
     assert headers["X-Frame-Options"] == "DENY"
     assert "default-src 'self'" in headers["Content-Security-Policy"]
+    assert "Strict-Transport-Security" not in headers  # only in production
+
+
+def test_production_tells_browsers_to_use_only_https(monkeypatch, db_path):
+    monkeypatch.setattr(ProductionConfig, "SECRET_KEY", "a" * 64)
+    client = create_app("production", {"DATABASE": db_path}).test_client()
+    assert client.get("/").headers["Strict-Transport-Security"] == "max-age=31536000"

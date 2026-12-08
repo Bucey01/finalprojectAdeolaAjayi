@@ -120,7 +120,7 @@ feedback set these requirements, which this plan follows:
 | Agent Skill usage log (`docs/agent-skill-usage.md`) | 🔄 Started (Phase 5), updated with each use |
 | MCP server with four tools (graduate requirement) | ✅ Completed (Phase 6) |
 | Agent Skill connected to the MCP server, with user approval for changes | ✅ Completed (Phase 7) |
-| pytest test suite (226 tests) | ✅ Completed so far |
+| pytest test suite (234 tests) | ✅ Completed so far |
 | Public deployment (preferred: PythonAnywhere) | ⏳ Planned |
 
 ## Phase 1: What Was Built
@@ -161,12 +161,13 @@ two on tablets, four on wide screens.
 
 ### Security headers
 
-Every response carries:
+Every response carries these headers, and the last one only in production:
 
 - `X-Content-Type-Options: nosniff`: stops the browser from guessing file types
 - `X-Frame-Options: DENY`: stops other sites from framing the app (clickjacking)
 - `Referrer-Policy: strict-origin-when-cross-origin`: limits what URLs leak to other sites
 - `Content-Security-Policy: default-src 'self'`: the browser only loads scripts, styles, and images from this app, which blocks most injected content. For this reason the templates use no inline styles or scripts.
+- `Strict-Transport-Security: max-age=31536000`: after the first HTTPS visit, the browser uses only HTTPS for this site for one year (added in Phase 8)
 
 ## Phase 2: What Was Built
 
@@ -205,6 +206,11 @@ Every response carries:
 - **Login errors:** the same message, "Invalid username or password.", for a
   wrong username or a wrong password, so the form does not reveal which
   usernames exist.
+- **Login limit (added in Phase 8):** after 5 failed logins for one username within
+  15 minutes, further attempts get **429 Too Many Requests**, even with the right
+  password, until the oldest failure is 15 minutes old. Unknown usernames are treated
+  the same way. The limit is per username, so it does not stop someone who tries one
+  password on many usernames, and someone could use it to block a user for a while.
 - **Sessions:** on login the old session is cleared and a new one started
   (prevents session fixation). Sessions expire after 2 hours. The session
   cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` (HTTPS only) in
@@ -620,12 +626,12 @@ python -m pytest -v
 Every test gets its own temporary database file, so the tests never touch
 the real database in `instance/`. The shared fixtures and login helpers are in
 `tests/conftest.py`. No test contacts NVD: the NVD tests use prepared responses,
-including a real one saved in `tests/data/`. There are 226 tests:
+including a real one saved in `tests/data/`. There are 234 tests:
 
 | File | Tests | What they cover |
 |------|-------|-----------------|
-| `tests/test_app.py` | 15 | App factory and configurations, production secret-key checks, pages, navigation, health check, 404 and 500 pages, security headers |
-| `tests/test_auth.py` | 28 | Registration and its validation rules, login success and failure, one generic login error, case-insensitive usernames, logout (POST only), protected dashboard, safe redirects after login, fresh session on login, cookie flags, deleted users, CSRF rejection |
+| `tests/test_app.py` | 16 | App factory and configurations, production secret-key checks, pages, navigation, health check, 404 and 500 pages, security headers |
+| `tests/test_auth.py` | 35 | Registration and its validation rules, login success and failure, one generic login error, the login limit, case-insensitive usernames, logout (POST only), protected dashboard, safe redirects after login, fresh session on login, cookie flags, deleted users, CSRF rejection |
 | `tests/test_db.py` | 8 | Table creation, re-running the schema keeps data, the `init-db` command, connection cleanup, passwords stored only as salted hashes, unique usernames, SQL injection attempt treated as plain text |
 | `tests/test_nvd.py` | 27 | CVE ID and keyword validation, parsing a real NVD response, choosing the CVSS score, CVEs without a score, newest-first search, optional API key, and every failure message |
 | `tests/test_vulnerabilities.py` | 22 | Login and CSRF required, search by ID and keyword, NVD errors shown, import, altered form data ignored, duplicates, missing scores, escaped output, separate lists for each user |

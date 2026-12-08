@@ -35,3 +35,11 @@ CREATE TABLE IF NOT EXISTS remediation_history (
     note             TEXT    NOT NULL DEFAULT '',  -- what the user wrote, if anything
     created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Recent failed logins, used to slow down password guessing. Rows older than
+-- the waiting time are deleted. No passwords or IP addresses are stored.
+CREATE TABLE IF NOT EXISTS login_attempts (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    username     TEXT    NOT NULL COLLATE NOCASE,  -- as typed; the user may not exist
+    attempted_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);

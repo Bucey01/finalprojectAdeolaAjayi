@@ -48,6 +48,9 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
 
+    # Only production sends this header, because local development uses plain HTTP.
+    STRICT_TRANSPORT_SECURITY = ""
+
     @classmethod
     def validate(cls):
         """Check settings before the app starts. Subclasses add their own checks."""
@@ -69,6 +72,7 @@ class TestingConfig(Config):
 class ProductionConfig(Config):
     DEBUG = False
     SESSION_COOKIE_SECURE = True  # only send the session cookie over HTTPS
+    STRICT_TRANSPORT_SECURITY = "max-age=31536000"  # browsers use only HTTPS for one year
 
     @classmethod
     def validate(cls):
