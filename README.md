@@ -512,6 +512,48 @@ the project folder, and type, with your own username:
 /vulnerability-remediation Draft a remediation report for the user analyst
 ```
 
+## Why Both an MCP Server and an Agent Skill
+
+Both are graduate requirements, and I had already planned to use both. My experience in the
+Hermes Lab, an earlier course assignment, confirmed that decision.
+
+### What I did in the Hermes Lab
+
+I configured the Hermes AI agent in a Linux container on the course server and connected it
+to a Telegram bot. I completed three automation tasks: a Linux system health check, a
+package inventory and verification, and an application log analysis.
+
+I also created a reusable Agent Skill, `linux-health-check`. It told Hermes how to collect
+system information, check memory and disk use, identify filesystems at or above 80 percent,
+and write a structured Markdown report. I confirmed in the execution transcript that Hermes
+used the skill, and compared the SHA-256 checksums of the original and the repository copy.
+
+### What I found, and how it applies here
+
+| What I observed in the lab | How this project addresses it |
+|----------------------------|-------------------------------|
+| Hermes could use its tools to collect information, do repetitive tasks, and write structured reports | The **MCP server** gives the assistant four defined tools for vulnerability records |
+| A reusable skill standardized repetitive tasks, and I did not have to repeat the same instructions | The **Agent Skill** holds the steps for reviewing records, prioritizing remediation, and drafting a report |
+| In the log analysis, some statistics were inaccurate and some information was incomplete | The application calculates the priority scores. The skill tells the assistant to use them as they are and to check every count, date, and CVE ID |
+| Hermes once reported that it had updated a report, but my own check over SSH showed that the file had not changed as expected | Changes appear in the remediation history on the website, so I can check them without relying on the assistant's answer |
+
+In the lab, I corrected the report by refining my instructions and providing verified
+statistics. I then checked its contents, size, line count, and modification time.
+
+### Conclusion
+
+AI agents can support system administration and cybersecurity work, but an agent's answer is
+not proof that something was done. Clear instructions, controlled tool access, independent
+verification, protection of sensitive information, and human oversight are all important.
+
+The two parts cover different needs. The MCP server controls **what the assistant can do
+through its tools**, and the Agent Skill describes **how the work should be done**. A skill
+alone is only guidance, and tools alone do not give a consistent review or report.
+
+The lab also reinforced the importance of human approval before a record is changed, and of
+checking the change in the application. I did both in the
+[MCP server tests](docs/mcp-verification.md#retest-after-the-safeguard-passed).
+
 ## Running the Application
 
 ```bash
