@@ -845,7 +845,9 @@ coding assistant that runs in the terminal. How it is used:
   my Mac with auto mode on, and all five
   [retest checks](docs/mcp-verification.md#retest-after-the-safeguard-passed) passed. In
   one of them, Claude suggested other ways to get another user's records. I did not
-  authorize that.
+  authorize that, and asked for a stricter rule in the skill. I repeated
+  [that check](docs/mcp-verification.md#check-5-repeated-passed) with the new rule, and
+  Claude stopped without suggesting anything.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site
