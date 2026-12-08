@@ -6,7 +6,7 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phases 1 to 6 are complete, and Phase 7 is being retested. Users can register, log in,
+> **Current status:** Phases 1 to 7 are complete. Users can register, log in,
 > search live NVD data, import CVEs into their own list, take each one through a
 > remediation workflow, and see on the dashboard what to fix first. An Agent Skill
 > reviews the records and drafts a report, and an MCP server lets an AI assistant
@@ -115,7 +115,7 @@ feedback set these requirements, which this plan follows:
 | Agent Skill, first version: review records, prioritize remediation, draft a report (graduate requirement) | ✅ Completed (Phase 5) |
 | Agent Skill usage log (`docs/agent-skill-usage.md`) | 🔄 Started (Phase 5), updated with each use |
 | MCP server with four tools (graduate requirement) | ✅ Completed (Phase 6) |
-| Agent Skill connected to the MCP server, with user approval for changes | 🔄 Built, being retested (Phase 7) |
+| Agent Skill connected to the MCP server, with user approval for changes | ✅ Completed (Phase 7) |
 | pytest test suite (226 tests) | ✅ Completed so far |
 | Public deployment (preferred: PythonAnywhere) | ⏳ Planned |
 
@@ -477,7 +477,7 @@ Example requests:
 - **No leaked details:** an unexpected error reaches the assistant without internal
   information.
 
-The results of a manual test in Claude Code are in
+The results of the manual tests in Claude Code are in
 [docs/mcp-verification.md](docs/mcp-verification.md).
 
 ## Phase 7: What Was Built
@@ -496,7 +496,8 @@ The skill now gets its data from the `vulntrack` MCP server:
 What changed, and why:
 
 - **Right person:** the server now says whose records it returns, and the skill stops if
-  that is not the user who was asked for.
+  that is not the user who was asked for. It must not suggest another way to reach that
+  user's records.
 - **Other sources:** if the server is not connected, the skill uses the export command, and
   then pasted JSON. This comes from the second entry in the usage log.
 - **Permission for changes:** asking for a report is not permission to change records. My
@@ -775,7 +776,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 4     | Remediation workflow: status, deadlines, overdue detection, notes  | ✅ Complete  |
 | 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | ✅ Complete  |
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | ✅ Complete  |
-| 7     | Agent Skill connected to the MCP tools, refined from its use log   | 🔄 Retesting |
+| 7     | Agent Skill connected to the MCP tools, refined from its use log   | ✅ Complete  |
 | 8     | Public deployment (preferred: PythonAnywhere)                      | Not started |
 | 9     | Testing, security review, final documentation, live demo prep      | Not started |
 
@@ -840,7 +841,11 @@ coding assistant that runs in the terminal. How it is used:
   it returned, which could have led to a report about the wrong user, and fixed this.
   When I tested adding a note, Claude saved it without asking me. The safeguard had only
   been planned as written instructions. I asked for an investigation, and Claude Code moved
-  the approval into the server's code and added tests for it.
+  the approval into the server's code and added tests for it. I then repeated the test on
+  my Mac with auto mode on, and all five
+  [retest checks](docs/mcp-verification.md#retest-after-the-safeguard-passed) passed. In
+  one of them, Claude suggested other ways to get another user's records. I did not
+  authorize that.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site
