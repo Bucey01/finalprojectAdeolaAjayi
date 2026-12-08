@@ -81,6 +81,10 @@ feedback set these requirements, which this plan follows:
   new console session and a web app reload; a later-day check is still
   pending. Local development continues meanwhile, because a failure would
   change the host, not the features.
+
+  *Update, December 8, 2026:* the later-day check passed, so PythonAnywhere is
+  confirmed as the host. See [the deployment checks](docs/deployment-verification.md).
+  The final application has **not** been deployed yet.
 - **Separate from Mini Project 6.** The existing FHSU Mini Project 6 website
   stays unchanged. The final project is developed and deployed separately.
 
