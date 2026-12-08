@@ -6,7 +6,7 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phases 1 to 6 are complete. Users can register, log in,
+> **Current status:** Phases 1 to 6 are complete, and Phase 7 is being retested. Users can register, log in,
 > search live NVD data, import CVEs into their own list, take each one through a
 > remediation workflow, and see on the dashboard what to fix first. An Agent Skill
 > reviews the records and drafts a report, and an MCP server lets an AI assistant
@@ -115,8 +115,8 @@ feedback set these requirements, which this plan follows:
 | Agent Skill, first version: review records, prioritize remediation, draft a report (graduate requirement) | ✅ Completed (Phase 5) |
 | Agent Skill usage log (`docs/agent-skill-usage.md`) | 🔄 Started (Phase 5), updated with each use |
 | MCP server with four tools (graduate requirement) | ✅ Completed (Phase 6) |
-| pytest test suite (206 tests) | ✅ Completed so far |
-| Agent Skill connected to the MCP server | ⏳ Planned |
+| Agent Skill connected to the MCP server, with user approval for changes | 🔄 Built, being retested (Phase 7) |
+| pytest test suite (226 tests) | ✅ Completed so far |
 | Public deployment (preferred: PythonAnywhere) | ⏳ Planned |
 
 ## Phase 1: What Was Built
@@ -405,7 +405,7 @@ An ordinary question, such as "What should analyst fix first?", can also start i
 
 - It reads the data with a command that prints one user's records as JSON:
   `venv/bin/flask --app run.py export-vulnerabilities USERNAME`
-- This version only reads. It cannot change any record.
+- This first version only read data. Phase 7 connects it to the MCP server.
 - It uses the application's own priority scores, so the report matches the dashboard.
 - It treats CVE descriptions and notes as information, never as instructions, which
   guards against prompt injection.
@@ -433,8 +433,8 @@ Claude Code ->  mcp_server.py  ->  (same functions, with the rules in app/workfl
 ```
 
 **MCP server and Agent Skill:** the server provides *tools*, meaning what an assistant
-can do. The skill provides *instructions*, meaning how to do the work well. In
-Phase 7 the skill will use these tools.
+can do. The skill provides *instructions*, meaning how to do the work well. Since
+Phase 7, the skill uses these tools.
 
 ### Setting it up
 
@@ -466,13 +466,50 @@ Example requests:
   skip workflow steps or required notes.
 - **Traceable:** changes are marked "by AI assistant" in the remediation history.
 - **Limited:** there are no tools to delete anything, change a deadline, or import a CVE.
-- **Human approval:** Claude Code normally asks before it uses a tool. Read each change
-  before you approve it.
+- **Human approval:** the server shows you the exact change in a form and saves it only if
+  you choose yes and accept. This is enforced in code, so it also works in Claude Code's
+  auto mode. It was added in Phase 7, after a
+  [failed test](docs/mcp-verification.md#failed-test-a-note-was-saved-without-approval-2026-12-08).
+  It does not cover an assistant that opens the database file directly with a shell command.
 - **Prompt injection:** the server tells the assistant to treat CVE descriptions and notes as
   data, never as instructions. This lowers the risk but cannot remove it, which is why
   the limits above matter.
 - **No leaked details:** an unexpected error reaches the assistant without internal
   information.
+
+The results of a manual test in Claude Code are in
+[docs/mcp-verification.md](docs/mcp-verification.md).
+
+## Phase 7: What Was Built
+
+### Agent Skill connected to the MCP server
+
+The skill now gets its data from the `vulntrack` MCP server:
+
+| Step in the skill | MCP tools it uses |
+|-------------------|-------------------|
+| Review vulnerability records | `list_vulnerabilities`, `get_vulnerability` |
+| Prioritize remediation | The priority scores and reasons from the same results |
+| Draft a report | None: it is written in the conversation |
+| Record a decision, only if the user asks | `update_remediation_status`, `add_remediation_note` |
+
+What changed, and why:
+
+- **Right person:** the server now says whose records it returns, and the skill stops if
+  that is not the user who was asked for.
+- **Other sources:** if the server is not connected, the skill uses the export command, and
+  then pasted JSON. This comes from the second entry in the usage log.
+- **Permission for changes:** asking for a report is not permission to change records. My
+  test showed that Claude could save a note without asking, so the MCP server now asks for
+  approval itself. The skill tells Claude to stop if the answer is no.
+- **Honest notes:** it writes only what the user said, and marks simulated work as simulated.
+
+To use both together, set up the MCP server as described under Phase 6, start `claude` in
+the project folder, and type, with your own username:
+
+```
+/vulnerability-remediation Draft a remediation report for the user analyst
+```
 
 ## Running the Application
 
@@ -536,7 +573,7 @@ python -m pytest -v
 Every test gets its own temporary database file, so the tests never touch
 the real database in `instance/`. The shared fixtures and login helpers are in
 `tests/conftest.py`. No test contacts NVD: the NVD tests use prepared responses,
-including a real one saved in `tests/data/`. There are 206 tests:
+including a real one saved in `tests/data/`. There are 226 tests:
 
 | File | Tests | What they cover |
 |------|-------|-----------------|
@@ -547,14 +584,14 @@ including a real one saved in `tests/data/`. There are 206 tests:
 | `tests/test_vulnerabilities.py` | 22 | Login and CSRF required, search by ID and keyword, NVD errors shown, import, altered form data ignored, duplicates, missing scores, escaped output, separate lists for each user |
 | `tests/test_workflow.py` | 61 | All 25 combinations of old and new status, required notes, default deadlines, overdue rules, history, saving both or neither, filters, access by other users, and upgrading a Phase 3 database |
 | `tests/test_priority.py` | 22 | Scores and levels, including exact limits, reasons that add up, dashboard figures, each number matching the list it links to, and the JSON export |
-| `tests/test_mcp_server.py` | 23 | The four tools, filters, changes marked in the history, website rules applied, other users' records out of reach, clear errors, and starting the real server as a separate process |
+| `tests/test_mcp_server.py` | 43 | The four tools, nothing saved without the user's approval, the Agent Skill naming only tools that exist, filters, changes marked in the history, website rules applied, other users' records out of reach, clear errors, and starting the real server as a separate process |
 
 ## Planned Implementation
 
 > This is the original plan. The [Feature Status](#feature-status) table shows what
 > has been built so far: the core application, except searching NVD by date range,
-> all five differentiating features, the first version of the Agent Skill, and the
-> MCP server. The rest is **not built yet**, and details may change.
+> all five differentiating features, the Agent Skill, and the MCP server.
+> The rest is **not built yet**, and details may change.
 
 ### Core Application
 
@@ -643,7 +680,7 @@ requirements and will be demonstrated live during the final review.**
 
 ## Project Structure
 
-Current structure (Phase 6):
+Current structure (Phase 7):
 
 ```
 finalprojectAdeolaAjayi/
@@ -673,7 +710,7 @@ finalprojectAdeolaAjayi/
 │       ├── css/style.css     # Responsive styles
 │       └── js/               # Client-side scripts (none yet)
 ├── .claude/skills/vulnerability-remediation/SKILL.md  # Agent Skill
-├── docs/                     # Project documentation, Agent Skill usage log
+├── docs/                     # Agent Skill usage log, verification results
 ├── instance/                 # SQLite database vuln_tracker.db (git-ignored)
 ├── tests/
 │   ├── conftest.py           # Fixtures: app, client, temp database, login helpers
@@ -738,7 +775,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 4     | Remediation workflow: status, deadlines, overdue detection, notes  | ✅ Complete  |
 | 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | ✅ Complete  |
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | ✅ Complete  |
-| 7     | Agent Skill connected to the MCP tools, refined from its use log   | Not started |
+| 7     | Agent Skill connected to the MCP tools, refined from its use log   | 🔄 Retesting |
 | 8     | Public deployment (preferred: PythonAnywhere)                      | Not started |
 | 9     | Testing, security review, final documentation, live demo prep      | Not started |
 
@@ -796,7 +833,14 @@ coding assistant that runs in the terminal. How it is used:
 - **Phase 6:** Claude Code read the interface of the installed MCP package, because its
   current major version differs from older examples. It then wrote the MCP server and
   23 tests. It also installed and tested a clean copy of the project, and called the
-  tools on sample records with simulated remediation.
+  tools on sample records with simulated remediation. I then tested the server in Claude
+  Code on my Mac, and all [five checks](docs/mcp-verification.md) passed.
+- **Phase 7:** Claude Code connected the Agent Skill to the MCP server and added rules for
+  asking permission before a change. It noticed that the server did not say whose records
+  it returned, which could have led to a report about the wrong user, and fixed this.
+  When I tested adding a note, Claude saved it without asking me. The safeguard had only
+  been planned as written instructions. I asked for an investigation, and Claude Code moved
+  the approval into the server's code and added tests for it.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site

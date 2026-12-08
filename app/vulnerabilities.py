@@ -152,9 +152,7 @@ def change_due_date(user_id, vulnerability_id, new_date):
 def add_note(user_id, vulnerability_id, note, source=""):
     """Record progress without changing anything else."""
     get_vulnerability(user_id, vulnerability_id)  # checks that it belongs to the user
-    note = workflow.clean_note(note)
-    if not note:
-        raise workflow.WorkflowError("Write something in the note first.")
+    note = workflow.clean_note(note, required=True)
     _save(user_id, vulnerability_id, f"Note added {source}".strip(), note)
 
 

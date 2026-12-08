@@ -66,11 +66,13 @@ def check_status_change(old_status, new_status, note):
         raise WorkflowError(f"Add a note that explains the change to {new_status}.")
 
 
-def clean_note(text):
-    """Tidy a note and check its length. An empty note is allowed here."""
+def clean_note(text, required=False):
+    """Tidy a note and check its length. An empty note is allowed unless required."""
     note = text.replace("\r\n", "\n").strip()  # browsers send line breaks as \r\n
     if len(note) > MAX_NOTE_LENGTH:
         raise WorkflowError(f"A note can have at most {MAX_NOTE_LENGTH} characters.")
+    if required and not note:
+        raise WorkflowError("Write something in the note first.")
     return note
 
 
