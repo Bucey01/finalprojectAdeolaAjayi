@@ -8,6 +8,7 @@ changed because of it.
 | # | Date | Task | Steps used | Outcome | Change it led to |
 |---|------|------|------------|---------|------------------|
 | 1 | 2026-12-08 | Check the new prioritization model and the skill itself on sample records | Review, prioritize, report | The ranking was sensible. The review rule for overdue work missed the most urgent record. | Corrected the rule in `SKILL.md` |
+| 2 | 2026-12-08 | Draft a report for `testuser1`, a test account with simulated remediation | Review, prioritize, report | The first attempt stopped correctly because the account was on another computer. With exported data, the report was completed and found weak notes. | Explained separate databases and added two note checks to `SKILL.md` |
 
 ## Use 1: first run on sample records
 
@@ -71,3 +72,67 @@ real systems.
 > 3. CVE-2024-3094: find out whether any system uses xz 5.6.0 or later, and check the
 >    vendor's advisory.
 > 4. CVE-2022-3602: record the installed OpenSSL version. The fix is in 3.0.7.
+
+## Use 2: report for a test account
+
+**Who ran it:** Adeola Ajayi, with `/vulnerability-remediation` in Claude Code on the
+Dev Box.
+
+**Data:** three real CVEs that I tracked through the website on my Mac. **All
+remediation was simulated for testing.** The notes that mention patches and
+verification do not describe work on real systems.
+
+**What happened**
+
+1. **First attempt: unsuccessful.** The export command answered "There is no user named
+   testuser1." The account was in the database on my Mac, and the Dev Box has a
+   separate one. The skill stopped and did not invent a report, as its instructions
+   require.
+2. **Second attempt: successful.** I ran the export command on my Mac and pasted the JSON
+   into Claude Code. The skill did not read the database itself this time. It completed
+   all three steps.
+
+**What was learned**
+
+- **Separate databases:** the skill did not explain why a user might be missing.
+  `SKILL.md` now does, and says how to continue with pasted JSON.
+- **Repeated note:** CVE-2014-0160 had the same "remediation completed" note for In
+  Progress and for Resolved, so its history did not show what was done in between.
+- **No proof in closing notes:** both closing notes said that a patch was applied, but not
+  which version or how it was checked.
+- The skill had no rule for repeated notes, and its rule for closing notes only covered
+  vague ones. Both checks are now in `SKILL.md`.
+
+**Report it produced (shortened)**
+
+> # Remediation report: 2026-12-08
+>
+> **Summary:** `testuser1` tracks three vulnerabilities. Two are resolved, one is
+> unfinished, and none are overdue. The most important action is to find out whether
+> any system uses the compromised xz versions (CVE-2024-3094).
+>
+> ## Fix first
+>
+> | Rank | CVE | Priority | Status | Due | Why |
+> |------|-----|----------|--------|-----|-----|
+> | 1 | CVE-2024-3094 | 50, High | Open | 2026-12-23 | Highest possible CVSS score, but not listed as exploited and not due soon |
+>
+> ## Records to check
+>
+> - CVE-2014-0160: the same note was used for In Progress and Resolved.
+> - CVE-2014-0160 and CVE-2021-44228: the closing notes name no version or proof.
+> - Both were resolved 7 days after their due dates. Those dates had been moved to before
+>   the CVEs were imported, so the lateness comes from the test.
+>
+> ## Finished (simulated)
+>
+> - CVE-2014-0160 and CVE-2021-44228, both Resolved on 2026-12-08.
+>
+> ## Recommended next actions
+>
+> 1. CVE-2024-3094: check whether any system uses xz 5.6.0 or later, and follow the
+>    vendor's advisory.
+> 2. CVE-2014-0160: note the installed OpenSSL version. The description names 1.0.1g as the
+>    first fixed 1.0.1 version.
+> 3. CVE-2021-44228: note the installed Log4j version. The description says that the
+>    vulnerable feature was completely removed from 2.16.0.
