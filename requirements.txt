@@ -7,6 +7,9 @@ requests==2.34.2
 # Loads settings (SECRET_KEY, NVD_API_KEY) from a local .env file
 python-dotenv==1.2.4
 
+# MCP server (mcp_server.py), which gives AI assistants tools for this application
+mcp==2.3.0
+
 # Testing
 pytest==9.2.0
 

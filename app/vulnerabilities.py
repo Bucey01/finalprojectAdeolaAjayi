@@ -92,6 +92,27 @@ def get_vulnerability(user_id, vulnerability_id):
     return _with_calculated(row)
 
 
+def find_by_cve_id(user_id, cve_id):
+    """Return the user's record of a CVE, or raise NotFoundError."""
+    row = get_db().execute(
+        "SELECT * FROM vulnerabilities WHERE cve_id = ? AND user_id = ?", (cve_id, user_id)
+    ).fetchone()
+    if row is None:
+        raise NotFoundError(f"{cve_id} is not in the tracked vulnerabilities.")
+    return _with_calculated(row)
+
+
+def get_full_record(user_id, vulnerability_id):
+    """Return one vulnerability with its history, ready to be turned into JSON."""
+    record = get_vulnerability(user_id, vulnerability_id)
+    del record["user_id"]
+    record["history"] = [
+        {"when": h["created_at"], "action": h["action"], "note": h["note"]}
+        for h in get_history(user_id, vulnerability_id)
+    ]
+    return record
+
+
 def get_history(user_id, vulnerability_id):
     """Return the remediation history of one vulnerability, newest first."""
     get_vulnerability(user_id, vulnerability_id)  # checks that it belongs to the user
@@ -101,13 +122,17 @@ def get_history(user_id, vulnerability_id):
     ).fetchall()
 
 
-def change_status(user_id, vulnerability_id, new_status, note=""):
-    """Move a vulnerability to a new status, if the workflow allows it."""
+def change_status(user_id, vulnerability_id, new_status, note="", source=""):
+    """Move a vulnerability to a new status, if the workflow allows it.
+
+    source is added to the history entry when the change is not made on the website.
+    """
     old_status = get_vulnerability(user_id, vulnerability_id)["status"]
     note = workflow.clean_note(note)
     workflow.check_status_change(old_status, new_status, note)
+    action = f"Status changed from {old_status} to {new_status} {source}".strip()
     _save(
-        user_id, vulnerability_id, f"Status changed from {old_status} to {new_status}", note,
+        user_id, vulnerability_id, action, note,
         "UPDATE vulnerabilities SET status = ? WHERE id = ? AND user_id = ?", new_status,
     )
 
@@ -124,13 +149,13 @@ def change_due_date(user_id, vulnerability_id, new_date):
     )
 
 
-def add_note(user_id, vulnerability_id, note):
+def add_note(user_id, vulnerability_id, note, source=""):
     """Record progress without changing anything else."""
     get_vulnerability(user_id, vulnerability_id)  # checks that it belongs to the user
     note = workflow.clean_note(note)
     if not note:
         raise workflow.WorkflowError("Write something in the note first.")
-    _save(user_id, vulnerability_id, "Note added", note)
+    _save(user_id, vulnerability_id, f"Note added {source}".strip(), note)
 
 
 def tracked_cve_ids(user_id):

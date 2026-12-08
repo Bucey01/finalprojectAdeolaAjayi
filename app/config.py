@@ -38,6 +38,9 @@ class Config:
         os.environ.get("NVD_API_URL") or "https://services.nvd.nist.gov/rest/json/cves/2.0"
     )
 
+    # The user whose records the MCP server may read and change (see mcp_server.py).
+    MCP_USERNAME = os.environ.get("MCP_USERNAME", "")
+
     # Logged-in sessions expire after 2 hours.
     PERMANENT_SESSION_LIFETIME = timedelta(hours=2)
 

@@ -6,11 +6,11 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phases 1 to 5 are complete. Users can register, log in,
+> **Current status:** Phases 1 to 6 are complete. Users can register, log in,
 > search live NVD data, import CVEs into their own list, take each one through a
-> remediation workflow, and see on the dashboard what to fix first. The first
-> version of the Agent Skill reviews the records and drafts a report. Features
-> marked ⏳ in the table below are **not built yet**.
+> remediation workflow, and see on the dashboard what to fix first. An Agent Skill
+> reviews the records and drafts a report, and an MCP server lets an AI assistant
+> read and update them. Features marked ⏳ in the table below are **not built yet**.
 
 ---
 
@@ -114,8 +114,8 @@ feedback set these requirements, which this plan follows:
 | Severity and remediation-status dashboard | ✅ Completed (Phase 5) |
 | Agent Skill, first version: review records, prioritize remediation, draft a report (graduate requirement) | ✅ Completed (Phase 5) |
 | Agent Skill usage log (`docs/agent-skill-usage.md`) | 🔄 Started (Phase 5), updated with each use |
-| pytest test suite (183 tests) | ✅ Completed so far |
-| MCP server (graduate requirement) | ⏳ Planned |
+| MCP server with four tools (graduate requirement) | ✅ Completed (Phase 6) |
+| pytest test suite (206 tests) | ✅ Completed so far |
 | Agent Skill connected to the MCP server | ⏳ Planned |
 | Public deployment (preferred: PythonAnywhere) | ⏳ Planned |
 
@@ -413,6 +413,67 @@ An ordinary question, such as "What should analyst fix first?", can also start i
 Its use during development is recorded in
 [docs/agent-skill-usage.md](docs/agent-skill-usage.md).
 
+## Phase 6: What Was Built
+
+### MCP server (`mcp_server.py`)
+
+The **Model Context Protocol (MCP)** is a standard way to offer tools to AI
+assistants. This server gives an assistant such as Claude Code four tools:
+
+| Tool | Purpose | Changes data? |
+|------|---------|---------------|
+| `list_vulnerabilities` | List tracked CVEs, highest priority first; filter by status, severity, overdue, or text | No |
+| `get_vulnerability` | Everything about one CVE, including its history | No |
+| `update_remediation_status` | Move a CVE to a new status | Yes |
+| `add_remediation_note` | Add a progress note | Yes |
+
+```
+Browser     ->  Flask routes   ->  app/vulnerabilities.py  ->  SQLite
+Claude Code ->  mcp_server.py  ->  (same functions, with the rules in app/workflow.py)
+```
+
+**MCP server and Agent Skill:** the server provides *tools*, meaning what an assistant
+can do. The skill provides *instructions*, meaning how to do the work well. In
+Phase 7 the skill will use these tools.
+
+### Setting it up
+
+1. Install the packages: `pip install -r requirements.txt`
+2. Register an account on the website, and track at least one CVE.
+3. Put that username in the `.env` file in the project folder:
+   `MCP_USERNAME=analyst`
+4. Start `claude` in the project folder, and approve the `vulntrack` server when asked.
+   Claude Code finds it through `.mcp.json` and starts it. Type `/mcp` to check that it
+   is connected.
+
+`.mcp.json` uses `venv/bin/python`, so the virtual environment must be named `venv`. On
+Windows, change it to `venv\\Scripts\\python.exe`.
+
+Example requests:
+
+- "Which of my vulnerabilities are unfinished, and what should I fix first?"
+- "Move CVE-2024-3094 to In Progress with the note: checking installed xz versions."
+- "Mark CVE-2024-3094 as Open, then Resolved." (The workflow refuses the second step.)
+
+### Security
+
+- **One user:** `MCP_USERNAME` decides whose records are used. No tool accepts a username,
+  so an assistant cannot reach another user's data.
+- **Local only:** Claude Code starts the server as a process on the same computer and talks
+  to it through standard input and output. It opens no network port. It asks for no
+  password, because anyone who can start it can already read the database file.
+- **Same rules:** the tools call the same functions as the website, so an assistant cannot
+  skip workflow steps or required notes.
+- **Traceable:** changes are marked "by AI assistant" in the remediation history.
+- **Limited:** there are no tools to delete anything, change a deadline, or import a CVE.
+- **Human approval:** Claude Code normally asks before it uses a tool. Read each change
+  before you approve it.
+- **Prompt injection:** the server tells the assistant to treat CVE descriptions and notes as
+  data, never as instructions. This lowers the risk but cannot remove it, which is why
+  the limits above matter.
+- **No leaked details:** an unexpected error reaches the assistant without internal
+  information.
+
 ## Running the Application
 
 ```bash
@@ -475,7 +536,7 @@ python -m pytest -v
 Every test gets its own temporary database file, so the tests never touch
 the real database in `instance/`. The shared fixtures and login helpers are in
 `tests/conftest.py`. No test contacts NVD: the NVD tests use prepared responses,
-including a real one saved in `tests/data/`. There are 183 tests:
+including a real one saved in `tests/data/`. There are 206 tests:
 
 | File | Tests | What they cover |
 |------|-------|-----------------|
@@ -486,13 +547,14 @@ including a real one saved in `tests/data/`. There are 183 tests:
 | `tests/test_vulnerabilities.py` | 22 | Login and CSRF required, search by ID and keyword, NVD errors shown, import, altered form data ignored, duplicates, missing scores, escaped output, separate lists for each user |
 | `tests/test_workflow.py` | 61 | All 25 combinations of old and new status, required notes, default deadlines, overdue rules, history, saving both or neither, filters, access by other users, and upgrading a Phase 3 database |
 | `tests/test_priority.py` | 22 | Scores and levels, including exact limits, reasons that add up, dashboard figures, each number matching the list it links to, and the JSON export |
+| `tests/test_mcp_server.py` | 23 | The four tools, filters, changes marked in the history, website rules applied, other users' records out of reach, clear errors, and starting the real server as a separate process |
 
 ## Planned Implementation
 
 > This is the original plan. The [Feature Status](#feature-status) table shows what
 > has been built so far: the core application, except searching NVD by date range,
-> all five differentiating features, and the first version of the Agent Skill. The
-> rest is **not built yet**, and details may change.
+> all five differentiating features, the first version of the Agent Skill, and the
+> MCP server. The rest is **not built yet**, and details may change.
 
 ### Core Application
 
@@ -577,11 +639,11 @@ requirements and will be demonstrated live during the final review.**
 | External data   | NVD CVE API 2.0 (`requests`)             |
 | Configuration   | `python-dotenv` (`.env` file)            |
 | Testing         | pytest                                   |
-| AI integration  | Agent Skill; MCP server (planned)        |
+| AI integration  | Agent Skill; MCP server (`mcp` 2.3)      |
 
 ## Project Structure
 
-Current structure (Phase 5):
+Current structure (Phase 6):
 
 ```
 finalprojectAdeolaAjayi/
@@ -622,17 +684,18 @@ finalprojectAdeolaAjayi/
 │   ├── test_vulnerabilities.py  # Search, import, and tracked list
 │   ├── test_workflow.py      # Remediation workflow, deadlines, history
 │   ├── test_priority.py      # Prioritization, dashboard, JSON export
+│   ├── test_mcp_server.py    # MCP server
 │   └── data/                 # Saved NVD response used by the tests
 ├── venv/                     # Python virtual environment (git-ignored)
 ├── run.py                    # Entry point for `flask run`
+├── mcp_server.py             # MCP server: tools for AI assistants
+├── .mcp.json                 # Tells Claude Code how to start the MCP server
 ├── .env.example              # Template for environment variables (committed)
 ├── .env                      # Real secrets (you create it; git-ignored)
 ├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
-
-The MCP server will be added in Phase 6.
 
 ## Setup
 
@@ -674,7 +737,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 3     | NVD API client and data import                                     | ✅ Complete  |
 | 4     | Remediation workflow: status, deadlines, overdue detection, notes  | ✅ Complete  |
 | 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | ✅ Complete  |
-| 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | Not started |
+| 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | ✅ Complete  |
 | 7     | Agent Skill connected to the MCP tools, refined from its use log   | Not started |
 | 8     | Public deployment (preferred: PythonAnywhere)                      | Not started |
 | 9     | Testing, security review, final documentation, live demo prep      | Not started |
@@ -727,7 +790,13 @@ coding assistant that runs in the terminal. How it is used:
 - **Phase 5:** Claude Code proposed the prioritization weights and wrote the model,
   the dashboard, the JSON export, 22 tests, and the first version of the Agent
   Skill. It then followed the skill on sample records, found that one review rule
-  missed the most urgent vulnerability, and corrected it.
+  missed the most urgent vulnerability, and corrected it. I checked the pages in a
+  browser on my Mac and then used the skill myself. That led to more improvements,
+  which are in the [usage log](docs/agent-skill-usage.md).
+- **Phase 6:** Claude Code read the interface of the installed MCP package, because its
+  current major version differs from older examples. It then wrote the MCP server and
+  23 tests. It also installed and tested a clean copy of the project, and called the
+  tools on sample records with simulated remediation.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site
