@@ -29,6 +29,7 @@ def create_app(config_name=None, overrides=None):
 
     from app import csrf, db
     from app.auth import auth_bp
+    from app.cli import export_command
     from app.errors import register_error_handlers
     from app.routes import main_bp
     from app.vulnerability_routes import vulnerabilities_bp
@@ -40,6 +41,7 @@ def create_app(config_name=None, overrides=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(vulnerabilities_bp)
     register_error_handlers(app)
+    app.cli.add_command(export_command)
 
     @app.after_request
     def set_security_headers(response):

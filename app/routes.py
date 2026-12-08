@@ -1,9 +1,10 @@
 """Page routes and the health-check endpoint."""
 
-from flask import Blueprint, jsonify, render_template
+from flask import Blueprint, g, jsonify, render_template
 
 from app.auth import login_required
-from app.workflow import STATUSES
+from app.vulnerabilities import get_summary
+from app.workflow import UNFINISHED
 
 main_bp = Blueprint("main", __name__)
 
@@ -17,10 +18,9 @@ def index():
 @main_bp.route("/dashboard")
 @login_required
 def dashboard():
-    """Dashboard with placeholder statistics. Real data arrives in later phases."""
-    severity_cards = ["Critical", "High", "Medium", "Low"]
+    """Counts by severity and status, overdue work, and what to fix first."""
     return render_template(
-        "dashboard.html", severity_cards=severity_cards, status_cards=STATUSES
+        "dashboard.html", summary=get_summary(g.user["id"]), UNFINISHED=UNFINISHED
     )
 
 

@@ -2,50 +2,74 @@
 
 {% block title %}Dashboard &middot; {{ config.APP_NAME }}{% endblock %}
 
+{% macro vulnerability_list(vulnerabilities) %}
+  <ol class="rank-list">
+    {% for v in vulnerabilities %}
+      <li>
+        <a href="{{ url_for('vulnerabilities.detail', vulnerability_id=v.id) }}">{{ v.cve_id }}</a>
+        <span class="badge badge-priority">{{ v.priority.score }} &middot; {{ v.priority.level }}</span>
+        <span class="note">{{ v.status }}, due {{ v.due_date }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{% endmacro %}
+
 {% block content %}
 <h1>Vulnerability Dashboard</h1>
-<p class="welcome">Welcome, {{ g.user.username }}.</p>
-<div class="notice" role="note">
-  <strong>Placeholder data.</strong>
-  The figures below are placeholders until the dashboard is built in the next
-  phase. Your tracked CVEs, with their status and deadlines, are on the
-  <a href="{{ url_for('vulnerabilities.index') }}">Vulnerabilities</a> page.
-</div>
+<p class="welcome">Welcome, {{ g.user.username }}.
+  {% if summary.total %}{{ summary.unfinished }} of {{ summary.total }} tracked vulnerabilities still need work.{% endif %}</p>
+
+{% if not summary.total %}
+  <div class="notice" role="note">
+    You are not tracking any vulnerabilities yet.
+    <a href="{{ url_for('vulnerabilities.search') }}">Search NVD</a> to add the first one.
+  </div>
+{% endif %}
 
 <section aria-labelledby="severity-heading">
-  <h2 id="severity-heading">Vulnerabilities by severity</h2>
+  <h2 id="severity-heading">Unfinished work by severity</h2>
   <div class="stat-grid">
-    {% for label in severity_cards %}
-    <div class="stat-card severity-{{ label | lower }}">
-      <span class="stat-label">{{ label }}</span>
-      <span class="stat-value">&mdash;</span>
-      <span class="stat-hint">Placeholder</span>
-    </div>
+    {% for severity, count in summary.by_severity.items() %}
+      {% if count or severity not in ("NONE", "UNKNOWN") %}
+        <a class="stat-card severity-{{ severity | lower }}"
+           href="{{ url_for('vulnerabilities.index', severity=severity, status=UNFINISHED) }}">
+          <span class="stat-label">{{ severity | capitalize }}</span>
+          <span class="stat-value">{{ count }}</span>
+        </a>
+      {% endif %}
     {% endfor %}
   </div>
 </section>
 
 <section aria-labelledby="status-heading">
-  <h2 id="status-heading">Remediation status</h2>
+  <h2 id="status-heading">All vulnerabilities by remediation status</h2>
   <div class="stat-grid">
-    {% for label in status_cards %}
-    <div class="stat-card">
-      <span class="stat-label">{{ label }}</span>
-      <span class="stat-value">&mdash;</span>
-      <span class="stat-hint">Placeholder</span>
-    </div>
+    {% for status, count in summary.by_status.items() %}
+      <a class="stat-card" href="{{ url_for('vulnerabilities.index', status=status) }}">
+        <span class="stat-label">{{ status }}</span>
+        <span class="stat-value">{{ count }}</span>
+      </a>
     {% endfor %}
   </div>
 </section>
 
-<section class="two-col">
-  <div class="panel">
-    <h2>Overdue vulnerabilities</h2>
-    <p class="empty-state">Placeholder: vulnerabilities past their remediation deadline will be listed here.</p>
-  </div>
-  <div class="panel">
-    <h2>Highest-priority open vulnerabilities</h2>
-    <p class="empty-state">Placeholder: the top-ranked open vulnerabilities will be listed here.</p>
-  </div>
-</section>
+<div class="two-col">
+  <section class="panel">
+    <h2>Fix first</h2>
+    {% if summary.top %}
+      {{ vulnerability_list(summary.top) }}
+    {% else %}
+      <p class="empty-state">Nothing needs work.</p>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Overdue ({{ summary.overdue | length }})</h2>
+    {% if summary.overdue %}
+      {{ vulnerability_list(summary.overdue[:5]) }}
+      <p><a href="{{ url_for('vulnerabilities.index', overdue=1) }}">Show all overdue</a></p>
+    {% else %}
+      <p class="empty-state">Nothing is overdue.</p>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

@@ -16,9 +16,12 @@ TRANSITIONS = {
 }
 STATUSES = list(TRANSITIONS)
 
+SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "NONE", "UNKNOWN"]
+
 # No more work is planned, so these can never be overdue. "Mitigated" is not
 # here on purpose: the permanent fix is still due.
 CLOSED_STATUSES = ["Resolved", "Accepted Risk"]
+UNFINISHED = "Unfinished"  # a list filter: every status that is not closed
 
 # Moving to one of these needs a note that explains what was done, or why.
 NOTE_REQUIRED = ["Mitigated", "Resolved", "Accepted Risk"]

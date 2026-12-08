@@ -89,6 +89,7 @@ h2 { font-size: 1.2rem; margin-top: 2rem; }
 
 /* ---- Cards and grids ---- */
 .card-grid, .stat-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+.stat-grid { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
 
 .card, .panel, .stat-card {
   background: var(--surface);
@@ -112,8 +113,16 @@ h2 { font-size: 1.2rem; margin-top: 2rem; }
 
 .stat-card { display: flex; flex-direction: column; border-top: 4px solid var(--border); }
 .stat-label { font-weight: 600; }
-.stat-value { font-size: 2rem; font-weight: 700; color: var(--muted); }
-.stat-hint { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-value { font-size: 2rem; font-weight: 700; }
+a.stat-card { color: var(--text); text-decoration: none; }
+a.stat-card:hover, a.stat-card:focus-visible { outline: 2px solid var(--primary); }
+
+.rank-list { margin: 0; padding-left: 1.5rem; }
+.rank-list li { padding: 0.35rem 0; }
+.badge-priority { background: var(--header); }
+.reasons { border-collapse: collapse; }
+.reasons th { text-align: left; font-weight: 400; padding: 0.2rem 2rem 0.2rem 0; }
+.reasons td { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .severity-critical { border-top-color: var(--critical); }
 .severity-high     { border-top-color: var(--high); }
@@ -247,12 +256,12 @@ button.button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 
 /* ---- Wider screens ---- */
 @media (min-width: 640px) {
-  .card-grid, .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .card-grid { grid-template-columns: repeat(2, 1fr); }
   h1 { font-size: 2rem; }
 }
 
 @media (min-width: 960px) {
-  .card-grid, .stat-grid { grid-template-columns: repeat(4, 1fr); }
+  .card-grid { grid-template-columns: repeat(4, 1fr); }
   .two-col { grid-template-columns: repeat(2, 1fr); }
   .hero { padding: 3rem; }
 }

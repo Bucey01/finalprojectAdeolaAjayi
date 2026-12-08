@@ -3,10 +3,10 @@
 Every function takes a user_id and only touches that user's records, so one
 user can never see or change another user's list. There is no web code here,
 which lets other parts of the project reuse these functions. The rules about
-statuses and deadlines are in app/workflow.py.
+statuses and deadlines are in app/workflow.py, the ranking in app/priority.py.
 """
 
-from app import workflow
+from app import priority, workflow
 from app.db import get_db
 
 
@@ -42,26 +42,43 @@ def add_vulnerability(user_id, cve):
 def list_vulnerabilities(user_id, text="", status="", severity="", overdue_only=False):
     """Return the user's vulnerabilities that match every filter given.
 
-    Unfinished work comes first, ordered by the nearest deadline.
+    The highest priority comes first and finished work last.
     """
     # Only fixed text is added to the SQL. All values go through ? placeholders.
     sql, values = "SELECT * FROM vulnerabilities WHERE user_id = ?", [user_id]
     if text:
         sql += " AND (instr(lower(cve_id), lower(?)) OR instr(lower(description), lower(?)))"
         values += [text, text]
-    if status:
+    if status == workflow.UNFINISHED:
+        sql += " AND status NOT IN (?, ?)"
+        values += workflow.CLOSED_STATUSES
+    elif status:
         sql += " AND status = ?"
         values.append(status)
     if severity:
         sql += " AND severity = ?"
         values.append(severity)
 
-    found = [_with_overdue(row) for row in get_db().execute(sql, values)]
+    found = [_with_calculated(row) for row in get_db().execute(sql, values)]
     if overdue_only:
         found = [v for v in found if v["overdue"]]
-    return sorted(
-        found, key=lambda v: (v["status"] in workflow.CLOSED_STATUSES, v["due_date"], v["id"])
-    )
+    return sorted(found, key=_sort_key)
+
+
+def get_summary(user_id):
+    """Return the figures for the dashboard."""
+    everything = list_vulnerabilities(user_id)
+    unfinished = [v for v in everything if v["priority"]]
+    return {
+        "total": len(everything),
+        "unfinished": len(unfinished),
+        "by_severity": {
+            s: sum(v["severity"] == s for v in unfinished) for s in workflow.SEVERITIES
+        },
+        "by_status": {s: sum(v["status"] == s for v in everything) for s in workflow.STATUSES},
+        "overdue": [v for v in unfinished if v["overdue"]],
+        "top": unfinished[:5],  # the list is already in priority order
+    }
 
 
 def get_vulnerability(user_id, vulnerability_id):
@@ -72,7 +89,7 @@ def get_vulnerability(user_id, vulnerability_id):
     ).fetchone()
     if row is None:
         raise NotFoundError("Vulnerability not found.")
-    return _with_overdue(row)
+    return _with_calculated(row)
 
 
 def get_history(user_id, vulnerability_id):
@@ -124,9 +141,20 @@ def tracked_cve_ids(user_id):
     return {row["cve_id"] for row in rows}
 
 
-def _with_overdue(row):
-    """Turn a database row into a dict and add whether it is overdue today."""
-    return {**row, "overdue": workflow.is_overdue(row["status"], row["due_date"])}
+def _with_calculated(row):
+    """Turn a database row into a dict and add what depends on today's date."""
+    return {
+        **row,
+        "overdue": workflow.is_overdue(row["status"], row["due_date"]),
+        "priority": priority.prioritize(row),
+    }
+
+
+def _sort_key(vulnerability):
+    """Highest priority first, then nearest deadline. Finished work goes last."""
+    ranking = vulnerability["priority"]
+    score = ranking["score"] if ranking else -1
+    return (-score, vulnerability["due_date"], vulnerability["id"])
 
 
 def _save(user_id, vulnerability_id, action, note, update_sql=None, new_value=None):

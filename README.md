@@ -6,10 +6,10 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phases 1 to 4 are complete. Users can register, log in,
-> search live NVD data, import CVEs into their own list, and take each one
-> through a remediation workflow with statuses, deadlines, overdue labels, and a
-> recorded history. The dashboard still shows placeholder statistics. Features
+> **Current status:** Phases 1 to 5 are complete. Users can register, log in,
+> search live NVD data, import CVEs into their own list, take each one through a
+> remediation workflow, and see on the dashboard what to fix first. The first
+> version of the Agent Skill reviews the records and drafts a report. Features
 > marked ⏳ in the table below are **not built yet**.
 
 ---
@@ -110,12 +110,13 @@ feedback set these requirements, which this plan follows:
 | Remediation deadlines and overdue identification | ✅ Completed (Phase 4) |
 | Remediation notes and history | ✅ Completed (Phase 4) |
 | Search and filter within the tracked list | ✅ Completed (Phase 4) |
-| pytest test suite (161 tests) | ✅ Completed so far |
-| Risk-based prioritization | ⏳ Planned |
-| Severity and remediation-status dashboard | ⏳ Planned |
+| Risk-based prioritization with visible reasons | ✅ Completed (Phase 5) |
+| Severity and remediation-status dashboard | ✅ Completed (Phase 5) |
+| Agent Skill, first version: review records, prioritize remediation, draft a report (graduate requirement) | ✅ Completed (Phase 5) |
+| Agent Skill usage log (`docs/agent-skill-usage.md`) | 🔄 Started (Phase 5), updated with each use |
+| pytest test suite (183 tests) | ✅ Completed so far |
 | MCP server (graduate requirement) | ⏳ Planned |
-| Agent Skill: review records, prioritize remediation, draft a report (graduate requirement) | ⏳ Planned |
-| Agent Skill usage log (`docs/agent-skill-usage.md`) | ⏳ Planned |
+| Agent Skill connected to the MCP server | ⏳ Planned |
 | Public deployment (preferred: PythonAnywhere) | ⏳ Planned |
 
 ## Phase 1: What Was Built
@@ -145,7 +146,7 @@ All environments set the session cookie to `HttpOnly` and `SameSite=Lax`.
 | URL | Page | File |
 |-----|------|------|
 | `/` | Homepage describing the project's features | `app/templates/index.html` |
-| `/dashboard` | Dashboard layout. Severity counts, status counts, overdue list, and top-priority list are **clearly labeled placeholders**. | `app/templates/dashboard.html` |
+| `/dashboard` | Dashboard layout. Severity counts, status counts, overdue list, and top-priority list were placeholders in Phase 1 and show real data since Phase 5. | `app/templates/dashboard.html` |
 | `/health` | JSON health check: `{"service": "vulnerability-dashboard", "status": "ok"}` | `app/routes.py` |
 | any unknown URL | Custom 404 page | `app/templates/errors/404.html` |
 | server error | Custom 500 page that never shows error details | `app/templates/errors/500.html` |
@@ -334,7 +335,7 @@ and its history row are saved in one transaction: both are saved, or neither is.
 
 | URL | Method | Purpose |
 |-----|--------|---------|
-| `/vulnerabilities/` | GET | List, filtered by text, status, severity, or overdue; nearest deadline first |
+| `/vulnerabilities/` | GET | List, filtered by text, status, severity, or overdue; highest priority first |
 | `/vulnerabilities/<id>` | GET | One vulnerability with its forms and history |
 | `/vulnerabilities/<id>/status` | POST only | Change the status |
 | `/vulnerabilities/<id>/due-date` | POST only | Change the deadline |
@@ -347,6 +348,70 @@ Another user's vulnerability gives the same 404 page as one that does not exist.
 Databases created in Phase 3 are upgraded when the app starts. `upgrade_db()` in
 `app/db.py` adds the new columns and gives existing records a status of Open and
 a due date counted from their import date. No data is lost.
+
+## Phase 5: What Was Built
+
+### Prioritization model (`app/priority.py`)
+
+A CVSS score says how bad a flaw could be, not how urgent it is. This model
+gives each unfinished vulnerability a score from 0 to 100:
+
+| Factor | Points |
+|--------|--------|
+| CVSS score × 5 (no score yet counts as 7.0) | 0 to 50 |
+| Known to be exploited in real attacks (CISA list, from NVD) | 30 |
+| Overdue | 20 |
+| Due within 7 days (if not overdue) | 10 |
+| Mitigated: a workaround is in place | −20 |
+
+| Score | Level |
+|-------|-------|
+| 70 to 100 | Urgent |
+| 45 to 69 | High |
+| 25 to 44 | Medium |
+| 0 to 24 | Low |
+
+**Example:** a CVSS 7.5 flaw that attackers already use scores 38 + 30 = **68**. A
+CVSS 9.8 flaw with no known attacks scores **49**. Sorting by CVSS alone would put
+them the other way around.
+
+- **Explained:** each vulnerability's page lists the points behind its score.
+- **Always current:** the score depends on today's date, so it is calculated when a
+  page is shown, not stored.
+- **Limits:** the weights are this project's own choice, not an industry standard.
+  The model does not know which systems are affected or how important they are.
+
+### Dashboard (`/dashboard`)
+
+- Unfinished work by severity, and all vulnerabilities by status. Each number links
+  to the list of the vulnerabilities it counts.
+- **Fix first:** the five with the highest priority.
+- **Overdue:** the most urgent late items and the total.
+
+### Agent Skill, first version
+
+The skill is in `.claude/skills/vulnerability-remediation/SKILL.md`. Claude Code
+finds it automatically when it is started in the project folder. It has the three
+steps from the instructor's feedback: **review vulnerability records**,
+**prioritize remediation**, and **draft a report**.
+
+To use it, start `claude` in the project folder and type, with your own username:
+
+```
+/vulnerability-remediation Draft a remediation report for the user analyst
+```
+
+An ordinary question, such as "What should analyst fix first?", can also start it.
+
+- It reads the data with a command that prints one user's records as JSON:
+  `venv/bin/flask --app run.py export-vulnerabilities USERNAME`
+- This version only reads. It cannot change any record.
+- It uses the application's own priority scores, so the report matches the dashboard.
+- It treats CVE descriptions and notes as information, never as instructions, which
+  guards against prompt injection.
+
+Its use during development is recorded in
+[docs/agent-skill-usage.md](docs/agent-skill-usage.md).
 
 ## Running the Application
 
@@ -410,7 +475,7 @@ python -m pytest -v
 Every test gets its own temporary database file, so the tests never touch
 the real database in `instance/`. The shared fixtures and login helpers are in
 `tests/conftest.py`. No test contacts NVD: the NVD tests use prepared responses,
-including a real one saved in `tests/data/`. There are 161 tests:
+including a real one saved in `tests/data/`. There are 183 tests:
 
 | File | Tests | What they cover |
 |------|-------|-----------------|
@@ -420,13 +485,14 @@ including a real one saved in `tests/data/`. There are 161 tests:
 | `tests/test_nvd.py` | 27 | CVE ID and keyword validation, parsing a real NVD response, choosing the CVSS score, CVEs without a score, newest-first search, optional API key, and every failure message |
 | `tests/test_vulnerabilities.py` | 22 | Login and CSRF required, search by ID and keyword, NVD errors shown, import, altered form data ignored, duplicates, missing scores, escaped output, separate lists for each user |
 | `tests/test_workflow.py` | 61 | All 25 combinations of old and new status, required notes, default deadlines, overdue rules, history, saving both or neither, filters, access by other users, and upgrading a Phase 3 database |
+| `tests/test_priority.py` | 22 | Scores and levels, including exact limits, reasons that add up, dashboard figures, each number matching the list it links to, and the JSON export |
 
 ## Planned Implementation
 
 > This is the original plan. The [Feature Status](#feature-status) table shows what
 > has been built so far: the core application, except searching NVD by date range,
-> and differentiating features 1, 3, and 4. The rest is **not built yet**, and
-> details may change.
+> all five differentiating features, and the first version of the Agent Skill. The
+> rest is **not built yet**, and details may change.
 
 ### Core Application
 
@@ -511,11 +577,11 @@ requirements and will be demonstrated live during the final review.**
 | External data   | NVD CVE API 2.0 (`requests`)             |
 | Configuration   | `python-dotenv` (`.env` file)            |
 | Testing         | pytest                                   |
-| AI integration  | MCP server and Agent Skill (planned)     |
+| AI integration  | Agent Skill; MCP server (planned)        |
 
 ## Project Structure
 
-Current structure (Phase 4):
+Current structure (Phase 5):
 
 ```
 finalprojectAdeolaAjayi/
@@ -528,6 +594,8 @@ finalprojectAdeolaAjayi/
 │   ├── db.py                 # SQLite connection, init_db, `flask init-db`
 │   ├── nvd.py                # NVD API client
 │   ├── workflow.py           # Remediation rules: statuses, deadlines, overdue
+│   ├── priority.py           # Prioritization model
+│   ├── cli.py                # `export-vulnerabilities` command for the Agent Skill
 │   ├── vulnerabilities.py    # Database functions for tracked CVEs and history
 │   ├── vulnerability_routes.py  # Search, import, list, and remediation pages
 │   ├── schema.sql            # Tables: users, vulnerabilities, remediation_history
@@ -535,14 +603,15 @@ finalprojectAdeolaAjayi/
 │   ├── templates/
 │   │   ├── base.html         # Shared layout: navigation, messages, footer
 │   │   ├── index.html        # Homepage
-│   │   ├── dashboard.html    # Dashboard with placeholder statistics
+│   │   ├── dashboard.html    # Counts, what to fix first, and overdue work
 │   │   ├── vulnerabilities/  # Search, list, and detail pages
 │   │   ├── auth/             # login.html and register.html
 │   │   └── errors/           # 400.html, 404.html, and 500.html
 │   └── static/
 │       ├── css/style.css     # Responsive styles
 │       └── js/               # Client-side scripts (none yet)
-├── docs/                     # Project documentation
+├── .claude/skills/vulnerability-remediation/SKILL.md  # Agent Skill
+├── docs/                     # Project documentation, Agent Skill usage log
 ├── instance/                 # SQLite database vuln_tracker.db (git-ignored)
 ├── tests/
 │   ├── conftest.py           # Fixtures: app, client, temp database, login helpers
@@ -552,6 +621,7 @@ finalprojectAdeolaAjayi/
 │   ├── test_nvd.py           # NVD client (no network needed)
 │   ├── test_vulnerabilities.py  # Search, import, and tracked list
 │   ├── test_workflow.py      # Remediation workflow, deadlines, history
+│   ├── test_priority.py      # Prioritization, dashboard, JSON export
 │   └── data/                 # Saved NVD response used by the tests
 ├── venv/                     # Python virtual environment (git-ignored)
 ├── run.py                    # Entry point for `flask run`
@@ -562,7 +632,7 @@ finalprojectAdeolaAjayi/
 └── README.md
 ```
 
-Folders for the MCP server and the Agent Skill will be added in their phases.
+The MCP server will be added in Phase 6.
 
 ## Setup
 
@@ -603,7 +673,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 2     | SQLite schema and user authentication                              | ✅ Complete  |
 | 3     | NVD API client and data import                                     | ✅ Complete  |
 | 4     | Remediation workflow: status, deadlines, overdue detection, notes  | ✅ Complete  |
-| 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | Not started |
+| 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | ✅ Complete  |
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | Not started |
 | 7     | Agent Skill connected to the MCP tools, refined from its use log   | Not started |
 | 8     | Public deployment (preferred: PythonAnywhere)                      | Not started |
@@ -652,7 +722,12 @@ coding assistant that runs in the terminal. How it is used:
   deadlines, history, filters, database upgrade, and 61 tests. While reviewing its
   own code, it suspected that a missing vulnerability would cause a server error.
   Its tests confirmed this, and it fixed the code to show the 404 page. It also
-  upgraded a real Phase 3 database to check that no data was lost.
+  upgraded a real Phase 3 database to check that no data was lost. I checked the
+  pages in a browser on my Mac.
+- **Phase 5:** Claude Code proposed the prioritization weights and wrote the model,
+  the dashboard, the JSON export, 22 tests, and the first version of the Agent
+  Skill. It then followed the skill on sample records, found that one review rule
+  missed the most urgent vulnerability, and corrected it.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site

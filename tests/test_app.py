@@ -52,14 +52,15 @@ def test_navigation_links_for_visitors(client):
     assert b'href="/auth/register"' in html
 
 
-def test_dashboard_shows_labeled_placeholders(client, auth):
+def test_empty_dashboard_shows_labels_and_next_step(client, auth):
     auth.register()
     auth.login()
     response = client.get("/dashboard")
     assert response.status_code == 200
     for label in [b"Critical", b"High", b"Medium", b"Low", b"Open", b"Overdue"]:
         assert label in response.data
-    assert b"Placeholder" in response.data
+    assert b"not tracking any vulnerabilities yet" in response.data
+    assert b"Placeholder" not in response.data
 
 
 def test_stylesheet_is_served(client):

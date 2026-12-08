@@ -50,6 +50,12 @@ def load_logged_in_user():
         ).fetchone()
 
 
+def find_user_id(username):
+    """Return the ID of a user, or None. Used outside the website, where nobody logs in."""
+    row = get_db().execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+    return row["id"] if row else None
+
+
 def login_required(view):
     """Decorator: send visitors who are not logged in to the login page."""
     @functools.wraps(view)

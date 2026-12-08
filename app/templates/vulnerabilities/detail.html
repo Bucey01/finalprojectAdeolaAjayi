@@ -12,6 +12,17 @@
   <p class="note">Imported {{ cve.imported_at }} UTC</p>
 </article>
 
+{% if cve.priority %}
+<section class="panel">
+  <h2>Why priority {{ cve.priority.score }} ({{ cve.priority.level }})?</h2>
+  <table class="reasons">
+    {% for reason, points in cve.priority.reasons %}
+      <tr><th scope="row">{{ reason }}</th><td>{{ "%+d" | format(points) }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+
 <div class="two-col">
   <section class="panel">
     <h2>Change status</h2>
