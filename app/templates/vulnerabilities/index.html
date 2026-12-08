@@ -3,16 +3,50 @@
 {% block title %}Tracked vulnerabilities &middot; {{ config.APP_NAME }}{% endblock %}
 
 {% block content %}
+{% set filtered = filters.text or filters.status or filters.severity or filters.overdue_only %}
 <h1>Tracked vulnerabilities</h1>
 
+{% if vulnerabilities or filtered %}
+  <form class="filters" method="get">
+    <label>CVE ID or text
+      <input name="text" type="search" value="{{ filters.text }}" maxlength="100">
+    </label>
+    <label>Status
+      <select name="status">
+        <option value="">All</option>
+        {% for s in statuses %}<option {% if s == filters.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Severity
+      <select name="severity">
+        <option value="">All</option>
+        {% for s in severities %}<option value="{{ s }}" {% if s == filters.severity %}selected{% endif %}>{{ s | capitalize }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="checkbox">
+      <input name="overdue" type="checkbox" value="1" {% if filters.overdue_only %}checked{% endif %}> Overdue only
+    </label>
+    <button type="submit" class="button">Filter</button>
+    {% if filtered %}<a href="{{ url_for('vulnerabilities.index') }}">Clear filters</a>{% endif %}
+  </form>
+{% endif %}
+
 {% if vulnerabilities %}
-  <p class="note">You are tracking {{ vulnerabilities | length }} {{ "vulnerability" if vulnerabilities | length == 1 else "vulnerabilities" }}.</p>
+  {% set noun = "vulnerability" if vulnerabilities | length == 1 else "vulnerabilities" %}
+  {% if filtered %}
+    <p class="note">{{ vulnerabilities | length }} matching {{ noun }}.</p>
+  {% else %}
+    <p class="note">You are tracking {{ vulnerabilities | length }} {{ noun }}.</p>
+  {% endif %}
   {% for cve in vulnerabilities %}
-    <article class="card cve-card">
+    <article class="card cve-card {% if cve.overdue %}cve-overdue{% endif %}">
       {% include "vulnerabilities/_cve_details.html" %}
-      <p class="note">Imported {{ cve.imported_at }} UTC</p>
+      {% include "vulnerabilities/_remediation.html" %}
+      <p><a href="{{ url_for('vulnerabilities.detail', vulnerability_id=cve.id) }}" aria-label="Manage remediation of {{ cve.cve_id }}">Manage remediation</a></p>
     </article>
   {% endfor %}
+{% elif filtered %}
+  <p>No tracked vulnerabilities match these filters.</p>
 {% else %}
   <div class="panel">
     <p>You are not tracking any vulnerabilities yet.</p>

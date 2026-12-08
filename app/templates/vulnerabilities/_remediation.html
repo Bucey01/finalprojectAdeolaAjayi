@@ -1,0 +1,6 @@
+{# Shared by the list and detail pages. Expects a variable named cve. #}
+<p class="remediation">
+  <span class="badge badge-{{ cve.status | lower | replace(' ', '-') }}">{{ cve.status }}</span>
+  <span>Due <strong>{{ cve.due_date }}</strong></span>
+  {% if cve.overdue %}<span class="badge badge-overdue">Overdue</span>{% endif %}
+</p>

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}{{ cve.cve_id }} &middot; {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('vulnerabilities.index') }}">&larr; All tracked vulnerabilities</a></p>
+<h1>Remediation of {{ cve.cve_id }}</h1>
+
+<article class="card cve-card {% if cve.overdue %}cve-overdue{% endif %}">
+  {% include "vulnerabilities/_cve_details.html" %}
+  {% include "vulnerabilities/_remediation.html" %}
+  <p class="note">Imported {{ cve.imported_at }} UTC</p>
+</article>
+
+<div class="two-col">
+  <section class="panel">
+    <h2>Change status</h2>
+    <form class="stack-form" method="post" action="{{ url_for('vulnerabilities.update_status', vulnerability_id=cve.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="status">Move from {{ cve.status }} to</label>
+      <select id="status" name="status">
+        {% for s in next_statuses %}<option>{{ s }}</option>{% endfor %}
+      </select>
+      <label for="status-note">Note</label>
+      <textarea id="status-note" name="note" rows="3" maxlength="{{ max_note_length }}" aria-describedby="status-help"></textarea>
+      <p id="status-help" class="field-help">Required for {{ note_required | join(", ") }}.</p>
+      <button type="submit" class="button">Update status</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Change due date</h2>
+    <form class="stack-form" method="post" action="{{ url_for('vulnerabilities.update_due_date', vulnerability_id=cve.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="due-date">Due date</label>
+      <input id="due-date" name="due_date" type="date" value="{{ cve.due_date }}" required>
+      <button type="submit" class="button">Update due date</button>
+    </form>
+
+    <h2>Add a note</h2>
+    <form class="stack-form" method="post" action="{{ url_for('vulnerabilities.create_note', vulnerability_id=cve.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="note">Progress note</label>
+      <textarea id="note" name="note" rows="3" maxlength="{{ max_note_length }}" required></textarea>
+      <button type="submit" class="button">Add note</button>
+    </form>
+  </section>
+</div>
+
+<section>
+  <h2>Remediation history</h2>
+  <div class="panel">
+    {% if history %}
+      <ol class="history">
+        {% for entry in history %}
+          <li>
+            <strong>{{ entry.action }}</strong> <span class="note">{{ entry.created_at }} UTC</span>
+            {% if entry.note %}<p class="history-note">{{ entry.note }}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="empty-state">Nothing recorded yet.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

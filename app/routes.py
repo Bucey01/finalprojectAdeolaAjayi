@@ -3,6 +3,7 @@
 from flask import Blueprint, jsonify, render_template
 
 from app.auth import login_required
+from app.workflow import STATUSES
 
 main_bp = Blueprint("main", __name__)
 
@@ -18,9 +19,8 @@ def index():
 def dashboard():
     """Dashboard with placeholder statistics. Real data arrives in later phases."""
     severity_cards = ["Critical", "High", "Medium", "Low"]
-    status_cards = ["Open", "In Progress", "Mitigated / Resolved", "Accepted Risk"]
     return render_template(
-        "dashboard.html", severity_cards=severity_cards, status_cards=status_cards
+        "dashboard.html", severity_cards=severity_cards, status_cards=STATUSES
     )
 
 

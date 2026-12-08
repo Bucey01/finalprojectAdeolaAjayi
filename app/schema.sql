@@ -1,5 +1,5 @@
--- Database schema: user accounts and the vulnerabilities each user tracks.
--- Remediation data is added in a later phase.
+-- Database schema: user accounts, the vulnerabilities each user tracks, and
+-- the remediation history of each vulnerability.
 -- CREATE TABLE IF NOT EXISTS makes this safe to run more than once.
 
 CREATE TABLE IF NOT EXISTS users (
@@ -20,5 +20,18 @@ CREATE TABLE IF NOT EXISTS vulnerabilities (
     published       TEXT    NOT NULL,            -- YYYY-MM-DD
     known_exploited INTEGER NOT NULL DEFAULT 0,  -- 1 if CISA lists it as exploited
     imported_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+    status          TEXT    NOT NULL DEFAULT 'Open'
+        CHECK (status IN ('Open', 'In Progress', 'Mitigated', 'Resolved', 'Accepted Risk')),
+    due_date        TEXT,                        -- YYYY-MM-DD, always set on import
     UNIQUE (user_id, cve_id)                     -- a user tracks each CVE only once
+);
+
+-- One row for every status change, deadline change, or note. Rows are only
+-- ever added, so this is a complete record of the remediation work.
+CREATE TABLE IF NOT EXISTS remediation_history (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    vulnerability_id INTEGER NOT NULL REFERENCES vulnerabilities (id) ON DELETE CASCADE,
+    action           TEXT    NOT NULL,             -- what happened, written by the app
+    note             TEXT    NOT NULL DEFAULT '',  -- what the user wrote, if anything
+    created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
 );

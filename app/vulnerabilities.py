@@ -1,15 +1,21 @@
-"""Database functions for tracked vulnerabilities.
+"""Database functions for tracked vulnerabilities and their remediation history.
 
 Every function takes a user_id and only touches that user's records, so one
 user can never see or change another user's list. There is no web code here,
-which lets other parts of the project reuse these functions.
+which lets other parts of the project reuse these functions. The rules about
+statuses and deadlines are in app/workflow.py.
 """
 
+from app import workflow
 from app.db import get_db
 
 
+class NotFoundError(Exception):
+    """The vulnerability does not exist or belongs to another user."""
+
+
 def add_vulnerability(user_id, cve):
-    """Save a CVE from app.nvd to the user's list.
+    """Save a CVE from app.nvd to the user's list, with a default deadline.
 
     Returns True if it was added, or False if the user already tracks it.
     """
@@ -18,25 +24,96 @@ def add_vulnerability(user_id, cve):
         """
         INSERT INTO vulnerabilities
             (user_id, cve_id, description, severity, cvss_score, cvss_version,
-             published, known_exploited)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             published, known_exploited, due_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (user_id, cve_id) DO NOTHING
         """,
         (
             user_id, cve["cve_id"], cve["description"], cve["severity"],
             cve["cvss_score"], cve["cvss_version"], cve["published"],
             cve["known_exploited"],
+            workflow.default_due_date(cve["severity"], cve["known_exploited"]),
         ),
     )
     db.commit()
     return cursor.rowcount == 1
 
 
-def list_vulnerabilities(user_id):
-    """Return all of the user's tracked vulnerabilities, latest import first."""
+def list_vulnerabilities(user_id, text="", status="", severity="", overdue_only=False):
+    """Return the user's vulnerabilities that match every filter given.
+
+    Unfinished work comes first, ordered by the nearest deadline.
+    """
+    # Only fixed text is added to the SQL. All values go through ? placeholders.
+    sql, values = "SELECT * FROM vulnerabilities WHERE user_id = ?", [user_id]
+    if text:
+        sql += " AND (instr(lower(cve_id), lower(?)) OR instr(lower(description), lower(?)))"
+        values += [text, text]
+    if status:
+        sql += " AND status = ?"
+        values.append(status)
+    if severity:
+        sql += " AND severity = ?"
+        values.append(severity)
+
+    found = [_with_overdue(row) for row in get_db().execute(sql, values)]
+    if overdue_only:
+        found = [v for v in found if v["overdue"]]
+    return sorted(
+        found, key=lambda v: (v["status"] in workflow.CLOSED_STATUSES, v["due_date"], v["id"])
+    )
+
+
+def get_vulnerability(user_id, vulnerability_id):
+    """Return one of the user's vulnerabilities, or raise NotFoundError."""
+    row = get_db().execute(
+        "SELECT * FROM vulnerabilities WHERE id = ? AND user_id = ?",
+        (vulnerability_id, user_id),
+    ).fetchone()
+    if row is None:
+        raise NotFoundError("Vulnerability not found.")
+    return _with_overdue(row)
+
+
+def get_history(user_id, vulnerability_id):
+    """Return the remediation history of one vulnerability, newest first."""
+    get_vulnerability(user_id, vulnerability_id)  # checks that it belongs to the user
     return get_db().execute(
-        "SELECT * FROM vulnerabilities WHERE user_id = ? ORDER BY id DESC", (user_id,)
+        "SELECT * FROM remediation_history WHERE vulnerability_id = ? ORDER BY id DESC",
+        (vulnerability_id,),
     ).fetchall()
+
+
+def change_status(user_id, vulnerability_id, new_status, note=""):
+    """Move a vulnerability to a new status, if the workflow allows it."""
+    old_status = get_vulnerability(user_id, vulnerability_id)["status"]
+    note = workflow.clean_note(note)
+    workflow.check_status_change(old_status, new_status, note)
+    _save(
+        user_id, vulnerability_id, f"Status changed from {old_status} to {new_status}", note,
+        "UPDATE vulnerabilities SET status = ? WHERE id = ? AND user_id = ?", new_status,
+    )
+
+
+def change_due_date(user_id, vulnerability_id, new_date):
+    """Set a new deadline."""
+    old_date = get_vulnerability(user_id, vulnerability_id)["due_date"]
+    new_date = workflow.parse_due_date(new_date)
+    if new_date == old_date:
+        raise workflow.WorkflowError("That is already the due date.")
+    _save(
+        user_id, vulnerability_id, f"Due date changed from {old_date} to {new_date}", "",
+        "UPDATE vulnerabilities SET due_date = ? WHERE id = ? AND user_id = ?", new_date,
+    )
+
+
+def add_note(user_id, vulnerability_id, note):
+    """Record progress without changing anything else."""
+    get_vulnerability(user_id, vulnerability_id)  # checks that it belongs to the user
+    note = workflow.clean_note(note)
+    if not note:
+        raise workflow.WorkflowError("Write something in the note first.")
+    _save(user_id, vulnerability_id, "Note added", note)
 
 
 def tracked_cve_ids(user_id):
@@ -45,3 +122,24 @@ def tracked_cve_ids(user_id):
         "SELECT cve_id FROM vulnerabilities WHERE user_id = ?", (user_id,)
     )
     return {row["cve_id"] for row in rows}
+
+
+def _with_overdue(row):
+    """Turn a database row into a dict and add whether it is overdue today."""
+    return {**row, "overdue": workflow.is_overdue(row["status"], row["due_date"])}
+
+
+def _save(user_id, vulnerability_id, action, note, update_sql=None, new_value=None):
+    """Apply a change and record it in the history as one transaction.
+
+    "with db" saves both or, if anything fails, neither. The history can
+    therefore never disagree with the vulnerability itself.
+    """
+    db = get_db()
+    with db:
+        if update_sql:
+            db.execute(update_sql, (new_value, vulnerability_id, user_id))
+        db.execute(
+            "INSERT INTO remediation_history (vulnerability_id, action, note) VALUES (?, ?, ?)",
+            (vulnerability_id, action, note),
+        )

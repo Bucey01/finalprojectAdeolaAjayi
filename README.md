@@ -6,11 +6,11 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phases 1 to 3 are complete. Users can register, log in,
-> search live NVD data by CVE ID or keyword, and import CVEs into their own
-> tracked list. The dashboard still shows placeholder statistics. Features
-> marked ⏳ in the table below and under
-> [Planned Implementation](#planned-implementation) are **not built yet**.
+> **Current status:** Phases 1 to 4 are complete. Users can register, log in,
+> search live NVD data, import CVEs into their own list, and take each one
+> through a remediation workflow with statuses, deadlines, overdue labels, and a
+> recorded history. The dashboard still shows placeholder statistics. Features
+> marked ⏳ in the table below are **not built yet**.
 
 ---
 
@@ -106,12 +106,12 @@ feedback set these requirements, which this plan follows:
 | NVD API client: look up by CVE ID, search by keyword | ✅ Completed (Phase 3.1) |
 | `vulnerabilities` table with a separate list for each user | ✅ Completed (Phase 3.2) |
 | NVD search, import, and tracked-list pages | ✅ Completed (Phase 3.2) |
-| pytest test suite (100 tests) | ✅ Completed so far |
-| Search and filter within the tracked list | ⏳ Planned |
-| Remediation status tracking | ⏳ Planned |
+| Remediation status workflow with enforced rules | ✅ Completed (Phase 4) |
+| Remediation deadlines and overdue identification | ✅ Completed (Phase 4) |
+| Remediation notes and history | ✅ Completed (Phase 4) |
+| Search and filter within the tracked list | ✅ Completed (Phase 4) |
+| pytest test suite (161 tests) | ✅ Completed so far |
 | Risk-based prioritization | ⏳ Planned |
-| Remediation deadlines and overdue identification | ⏳ Planned |
-| Remediation notes and progress tracking | ⏳ Planned |
 | Severity and remediation-status dashboard | ⏳ Planned |
 | MCP server (graduate requirement) | ⏳ Planned |
 | Agent Skill: review records, prioritize remediation, draft a report (graduate requirement) | ⏳ Planned |
@@ -286,6 +286,68 @@ Design decisions:
 - **Escaped output:** Jinja escapes all text from users and from NVD, so a
   description containing HTML is shown as text (prevents cross-site scripting).
 
+## Phase 4: What Was Built
+
+This is the main difference from a standard NVD dashboard: it manages what
+happens **after** a vulnerability is found.
+
+### Status workflow (`app/workflow.py`)
+
+| Status | Meaning | Can move to |
+|--------|---------|-------------|
+| Open | Not started (every import starts here) | In Progress, Accepted Risk |
+| In Progress | Someone is working on it | Mitigated, Resolved, Accepted Risk, Open |
+| Mitigated | A workaround reduces the risk; the permanent fix is still due | Resolved, In Progress |
+| Resolved | Fixed | In Progress (reopened) |
+| Accepted Risk | A decision not to fix it | In Progress |
+
+- **Rules are enforced on the server.** An Open vulnerability cannot jump straight
+  to Resolved, even if someone alters the form.
+- **A note is required** for Mitigated, Resolved, and Accepted Risk, so every
+  such claim has a recorded explanation.
+- **The rules are in one file** with no web or database code, so that the MCP
+  server will follow the same rules as the website.
+
+### Deadlines and overdue
+
+Each import gets a default due date, which the user can change:
+
+| Vulnerability | Days to fix |
+|---------------|-------------|
+| Known exploited, any severity | 14 |
+| Critical | 15 |
+| High, or no severity yet | 30 |
+| Medium | 90 |
+| Low or None | 180 |
+
+These are this project's own defaults. A vulnerability is **overdue** when its due
+date has passed and it is not Resolved or Accepted Risk. Overdue is calculated
+each time a page is shown, not stored, so it is never out of date. Dates use UTC.
+
+### Notes and history
+
+Every status change, due date change, and note adds a time-stamped row to the
+`remediation_history` table. The app never edits or deletes these rows. A change
+and its history row are saved in one transaction: both are saved, or neither is.
+
+### Pages
+
+| URL | Method | Purpose |
+|-----|--------|---------|
+| `/vulnerabilities/` | GET | List, filtered by text, status, severity, or overdue; nearest deadline first |
+| `/vulnerabilities/<id>` | GET | One vulnerability with its forms and history |
+| `/vulnerabilities/<id>/status` | POST only | Change the status |
+| `/vulnerabilities/<id>/due-date` | POST only | Change the deadline |
+| `/vulnerabilities/<id>/notes` | POST only | Add a progress note |
+
+Another user's vulnerability gives the same 404 page as one that does not exist.
+
+### Upgrading an existing database
+
+Databases created in Phase 3 are upgraded when the app starts. `upgrade_db()` in
+`app/db.py` adds the new columns and gives existing records a status of Open and
+a due date counted from their import date. No data is lost.
+
 ## Running the Application
 
 ```bash
@@ -299,22 +361,25 @@ The database tables are created on startup. Register an account at
 Then open <http://127.0.0.1:5000>. Without a `.env` file, use
 `flask --app run.py run`.
 
-### On the university development server
+### When the app is on a remote server
 
-The server only listens on `127.0.0.1` (the server itself), so reach it from
-your own computer through an SSH tunnel:
+The app listens only on `127.0.0.1`, which means "this computer". An app started on
+the university Dev Box therefore cannot be opened at `127.0.0.1` in a browser on
+your own computer. The simplest solution is to clone the repository and run the
+app on your own computer:
 
 ```bash
-# On your own computer:
-ssh -L 5000:127.0.0.1:5000 <username>@<dev-server-address>
-
-# Then, inside that SSH session:
-cd ~/finalprojectAdeolaAjayi
+git clone https://github.com/Bucey01/finalprojectAdeolaAjayi.git
+cd finalprojectAdeolaAjayi
+python3.13 -m venv venv
 source venv/bin/activate
-flask --app run.py run
+pip install -r requirements.txt
+flask --app run.py run --port 5001
 ```
 
-Now open <http://127.0.0.1:5000> in the browser on your own computer.
+Then open <http://127.0.0.1:5001>. If your server accepts SSH connections from
+your computer, a tunnel also works:
+`ssh -L 5001:127.0.0.1:5001 <username>@<server>`.
 
 Do **not** run development mode with `--host 0.0.0.0`. Debug mode includes an
 interactive debugger that can run code, so it must never be reachable from the
@@ -330,8 +395,8 @@ export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 flask --app run.py run --host 127.0.0.1 --port 5001
 ```
 
-Production marks the session cookie `Secure` (HTTPS only). Through the SSH
-tunnel, open <http://localhost:5001>: modern browsers treat `localhost` as
+Production marks the session cookie `Secure` (HTTPS only). On your own
+computer, open <http://localhost:5001>: modern browsers treat `localhost` as
 secure and keep the login cookie there. A key generated this way changes on
 every start, which logs everyone out; put a fixed key in `.env` to avoid that.
 
@@ -345,7 +410,7 @@ python -m pytest -v
 Every test gets its own temporary database file, so the tests never touch
 the real database in `instance/`. The shared fixtures and login helpers are in
 `tests/conftest.py`. No test contacts NVD: the NVD tests use prepared responses,
-including a real one saved in `tests/data/`. There are 100 tests:
+including a real one saved in `tests/data/`. There are 161 tests:
 
 | File | Tests | What they cover |
 |------|-------|-----------------|
@@ -354,12 +419,14 @@ including a real one saved in `tests/data/`. There are 100 tests:
 | `tests/test_db.py` | 8 | Table creation, re-running the schema keeps data, the `init-db` command, connection cleanup, passwords stored only as salted hashes, unique usernames, SQL injection attempt treated as plain text |
 | `tests/test_nvd.py` | 27 | CVE ID and keyword validation, parsing a real NVD response, choosing the CVSS score, CVEs without a score, newest-first search, optional API key, and every failure message |
 | `tests/test_vulnerabilities.py` | 22 | Login and CSRF required, search by ID and keyword, NVD errors shown, import, altered form data ignored, duplicates, missing scores, escaped output, separate lists for each user |
+| `tests/test_workflow.py` | 61 | All 25 combinations of old and new status, required notes, default deadlines, overdue rules, history, saving both or neither, filters, access by other users, and upgrading a Phase 3 database |
 
 ## Planned Implementation
 
-> Everything in this section is **planned** and has **not been built yet**.
-> Details may change during development. This README will be updated as each
-> feature is completed.
+> This is the original plan. The [Feature Status](#feature-status) table shows what
+> has been built so far: the core application, except searching NVD by date range,
+> and differentiating features 1, 3, and 4. The rest is **not built yet**, and
+> details may change.
 
 ### Core Application
 
@@ -448,7 +515,7 @@ requirements and will be demonstrated live during the final review.**
 
 ## Project Structure
 
-Current structure (Phase 3):
+Current structure (Phase 4):
 
 ```
 finalprojectAdeolaAjayi/
@@ -460,15 +527,16 @@ finalprojectAdeolaAjayi/
 │   ├── csrf.py               # CSRF token creation and checking
 │   ├── db.py                 # SQLite connection, init_db, `flask init-db`
 │   ├── nvd.py                # NVD API client
-│   ├── vulnerabilities.py    # Database functions for tracked CVEs
-│   ├── vulnerability_routes.py  # Search, import, and list pages
-│   ├── schema.sql            # Table definitions (users, vulnerabilities)
+│   ├── workflow.py           # Remediation rules: statuses, deadlines, overdue
+│   ├── vulnerabilities.py    # Database functions for tracked CVEs and history
+│   ├── vulnerability_routes.py  # Search, import, list, and remediation pages
+│   ├── schema.sql            # Tables: users, vulnerabilities, remediation_history
 │   ├── errors.py             # 400, 404, and 500 error handlers
 │   ├── templates/
 │   │   ├── base.html         # Shared layout: navigation, messages, footer
 │   │   ├── index.html        # Homepage
 │   │   ├── dashboard.html    # Dashboard with placeholder statistics
-│   │   ├── vulnerabilities/  # search.html, index.html, shared CVE details
+│   │   ├── vulnerabilities/  # Search, list, and detail pages
 │   │   ├── auth/             # login.html and register.html
 │   │   └── errors/           # 400.html, 404.html, and 500.html
 │   └── static/
@@ -483,6 +551,7 @@ finalprojectAdeolaAjayi/
 │   ├── test_db.py            # Database setup and password storage
 │   ├── test_nvd.py           # NVD client (no network needed)
 │   ├── test_vulnerabilities.py  # Search, import, and tracked list
+│   ├── test_workflow.py      # Remediation workflow, deadlines, history
 │   └── data/                 # Saved NVD response used by the tests
 ├── venv/                     # Python virtual environment (git-ignored)
 ├── run.py                    # Entry point for `flask run`
@@ -533,7 +602,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 1     | Flask app factory, configuration, pages, error handling, tests     | ✅ Complete  |
 | 2     | SQLite schema and user authentication                              | ✅ Complete  |
 | 3     | NVD API client and data import                                     | ✅ Complete  |
-| 4     | Remediation workflow: status, deadlines, overdue detection, notes  | Not started |
+| 4     | Remediation workflow: status, deadlines, overdue detection, notes  | ✅ Complete  |
 | 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | Not started |
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | Not started |
 | 7     | Agent Skill connected to the MCP tools, refined from its use log   | Not started |
@@ -577,7 +646,13 @@ coding assistant that runs in the terminal. How it is used:
   separate lists for each user and explained why for my review. It also
   fixed the login redirect from Phase 2: a logged-out form submission would
   have led to an error page after login. It then searched and imported a real
-  CVE on a live server with a throwaway database.
+  CVE on a live server with a throwaway database. I then cloned the repository on
+  my Mac and checked the pages in a browser.
+- **Phase 4:** Claude Code proposed and wrote the workflow rules, default
+  deadlines, history, filters, database upgrade, and 61 tests. While reviewing its
+  own code, it suspected that a missing vulnerability would cause a server error.
+  Its tests confirmed this, and it fixed the code to show the 404 page. It also
+  upgraded a real Phase 3 database to check that no data was lost.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site

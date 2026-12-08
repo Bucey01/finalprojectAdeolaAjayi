@@ -199,6 +199,39 @@ button.button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .badge-low { background: var(--low); }
 .badge-exploited { background: #4a1d6e; }
 
+/* ---- Remediation ---- */
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; margin-bottom: 1.5rem; }
+.filters label, .stack-form label { display: block; font-weight: 600; }
+.filters .checkbox { font-weight: 400; padding-bottom: 0.6rem; }
+.filters input:not([type="checkbox"]), .filters select,
+.stack-form input, .stack-form select, .stack-form textarea {
+  display: block;
+  max-width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.stack-form textarea { width: 100%; }
+.stack-form label + *, .stack-form .button { margin-bottom: 0.75rem; }
+.filters :focus, .stack-form :focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+.remediation { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; }
+.badge-in-progress { background: var(--primary); }
+.badge-mitigated { background: #8a6700; }
+.badge-resolved { background: var(--low); }
+.badge-accepted-risk { background: #4a5260; }
+.badge-overdue { background: var(--critical); }
+.cve-overdue { border-left: 4px solid var(--critical); }
+
+.history { list-style: none; margin: 0; padding: 0; }
+.history li { border-top: 1px solid var(--border); padding: 0.75rem 0; }
+.history li:first-child { border-top: 0; }
+.history-note { margin: 0.35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* ---- Error pages ---- */
 .error-page { text-align: center; padding: 3rem 1rem; }
 .error-code { font-size: 4rem; font-weight: 800; color: var(--primary); margin: 0; }
