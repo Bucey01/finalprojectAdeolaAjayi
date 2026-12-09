@@ -9,6 +9,7 @@ changed because of it.
 |---|------|------|------------|---------|------------------|
 | 1 | 2026-12-08 | Check the new prioritization model and the skill itself on sample records | Review, prioritize, report | The ranking was sensible. The review rule for overdue work missed the most urgent record. | Corrected the rule in `SKILL.md` |
 | 2 | 2026-12-08 | Draft a report for `testuser1`, a test account with simulated remediation | Review, prioritize, report | The first attempt stopped correctly because the account was on another computer. With exported data, the report was completed and found weak notes. | Explained separate databases and added two note checks to `SKILL.md` |
+| 3 | 2026-12-09 | Final check of the finished skill with the MCP server, for `testuser1` | Review, prioritize, report | The report read the data through the MCP server, matched the records in the browser, and changed nothing. | None needed |
 
 ## Use 1: first run on sample records
 
@@ -136,3 +137,43 @@ verification do not describe work on real systems.
 >    first fixed 1.0.1 version.
 > 3. CVE-2021-44228: note the installed Log4j version. The description says that the
 >    vulnerable feature was completely removed from 2.16.0.
+
+## Use 3: final check with the MCP server
+
+**Who ran it:** Adeola Ajayi, with `/vulnerability-remediation` in a new Claude Code session
+on my Mac (Claude Code 2.1.340, manual permission mode, not auto mode), at commit `edf0641`.
+
+**Data:** the same three real CVEs as in Use 2, in the database on my Mac. **All
+remediation was simulated for testing.** No real system was checked or patched.
+
+**What happened**
+
+1. `vulntrack` connected with four tools.
+2. The skill read the data only through the MCP server: `list_vulnerabilities` once and
+   `get_vulnerability` three times. I approved each of these read-only tool calls.
+3. No change was requested, and no approval form for a change appeared.
+4. The report was shown in the terminal only.
+
+**What the report found**
+
+- Three tracked vulnerabilities: one unfinished, two resolved, none overdue.
+- CVE-2024-3094: In Progress, Critical, CVSS 10.0, priority 50 (High), due 2026-12-23.
+- CVE-2021-44228 and CVE-2014-0160: Resolved.
+- Records to check: the notes name no software versions, CVE-2014-0160 has repeated
+  notes, and earlier due-date changes have no recorded reason.
+- It kept simulated remediation apart from real work on systems.
+
+**How I checked it**
+
+I compared the report with the dashboard and with each record and its history in the
+browser. They matched. The histories have three entries for CVE-2024-3094, four for
+CVE-2021-44228, and three for CVE-2014-0160, all from 2026-12-08. No new entries appeared
+after the run, and the Git working tree stayed clean.
+
+**What was learned**
+
+- The finished skill works as intended with the MCP server: it reads every record and
+  changes nothing when only a report is asked for.
+- The checks added after Use 2 worked as intended in this test: the report identified the
+  repeated remediation notes and the missing software version details.
+- No change to `SKILL.md` or the application was needed.
