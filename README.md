@@ -991,10 +991,101 @@ persistence on PythonAnywhere (see [Deployment decision](#deployment-decision)).
 **From Phase 5 on:** use the Agent Skill during development and record each
 use in `docs/agent-skill-usage.md`.
 
-## Use of Claude Code
+## AI Usage
 
-This project is developed with help from **Claude Code**, Anthropic's AI
-coding assistant that runs in the terminal. How it is used:
+I developed this project with **Claude Code**, Anthropic's AI coding assistant that runs
+in the terminal. Most of the code was written by Claude Code, not typed by me. This
+section separates what Claude Code did from what I did myself. The
+[phase-by-phase record](#phase-by-phase-record) below gives the details.
+
+### What AI Assisted With
+
+- **Code:** from my written requirements, Claude Code wrote most of the code: the Flask
+  application, authentication and CSRF protection, the NVD client, the remediation
+  workflow, the prioritization model and dashboard, the MCP server, the login limit and
+  HTTPS header for deployment, and the CSRF fix from the final security review.
+- **Tests:** Claude Code wrote the 235 automated tests and ran them before each commit.
+- **Agent Skill:** Claude Code wrote the first version of `SKILL.md`, connected it to the
+  MCP tools, and made the changes that my testing called for.
+- **Designs for my approval:** Claude Code proposed the workflow rules, the default
+  deadlines, the prioritization weights, and the deployment plan.
+- **Investigation:** before writing code, it queried the live NVD API and read the interface
+  of the installed MCP package. In Phase 9, it reviewed the code's security and found the
+  CSRF error.
+- **Checks on the university Dev Box:** test runs, trial runs of the deployment scripts,
+  fresh-clone tests, secret scans before commits, and some read-only requests to the
+  live site. It had no access to my PythonAnywhere account.
+- **Documentation drafts:** Claude Code drafted this README and the files in `docs/`, using
+  the results I reported.
+
+### What I Did
+
+- **Planning:** I wrote the project outline and requirements. I chose the topic, the NVD
+  API, Flask, and the features, following my instructor's feedback. My reasons are in
+  [Why the NVD API and Flask](#why-the-nvd-api-and-flask).
+- **Hermes Lab:** the Hermes Lab work and its findings are my own, from an earlier course
+  assignment. They confirmed the design with both an MCP server and an Agent Skill (see
+  [Why Both an MCP Server and an Agent Skill](#why-both-an-mcp-server-and-an-agent-skill)).
+- **Decisions and approval:** I reviewed and approved each phase and every change before it
+  was committed, and I pushed every commit to GitHub myself. I made the deployment
+  decisions: replacing the test app, open registration, a separate production database,
+  and keeping the MCP server local.
+- **Manual testing:** I checked the pages in a browser on my Mac from Phase 3 on, tested the
+  MCP server in Claude Code on my Mac (the [five checks](docs/mcp-verification.md) and the
+  retests), and repeated the fresh-clone test on my Mac.
+- **Deployment:** I ran the [PythonAnywhere feasibility checks](docs/deployment-verification.md)
+  and every deployment step myself: the backup, installation, production secret key
+  (created without displaying it), database, WSGI file, and Web tab settings. I checked
+  HTTPS, the headers, and the cookie from the Mac Terminal, did the public tests in
+  Chrome, and redeployed the CSRF fix.
+- **Agent Skill use:** I ran `/vulnerability-remediation` myself for Uses 2 and 3 in the
+  [usage log](docs/agent-skill-usage.md). Claude Code ran Use 1 while writing the skill.
+
+### What I Changed or Improved
+
+- **Approval moved into code:** in Phase 7, I asked Claude to add a note, and it saved the
+  note without asking me, because the approval step existed only as written instructions.
+  I treated this as a [failed test](docs/mcp-verification.md#failed-test-a-note-was-saved-without-approval-2026-12-08),
+  asked for an investigation, and had the approval moved into the MCP server's code.
+- **Stricter skill rule:** in a retest, when Claude could not reach a second test user's
+  records, it suggested other ways to get them. I did not authorize that, and had the skill
+  changed to stop without suggesting workarounds. The
+  [repeated check](docs/mcp-verification.md#check-5-repeated-passed) passed.
+- **New skill checks:** my report in Use 2 led to two new checks in `SKILL.md`, for repeated
+  notes and for closing notes without proof. Use 3 confirmed that they worked.
+- **Security decisions:** I approved the CSRF fix, kept the NVD API key optional, and decided
+  which review findings to document as
+  [known limitations](#known-limitations) for this academic project.
+- **Documentation accuracy:** I reviewed the drafts and asked for corrections, so that
+  results are described exactly as tested, work is credited to Claude Code where it wrote
+  it, and simulated remediation is clearly labelled.
+
+### How I Verified AI-Generated Work
+
+- **Automated tests:** before each commit, Claude Code showed me the test results, the exact
+  files to be committed, and a scan for secrets, database files, and the virtual
+  environment. All 235 tests pass.
+- **My own tests:** I did not rely on Claude's reports alone. I tested each feature in a
+  browser on my Mac, the MCP server in Claude Code, and the public site in Chrome. The
+  results are in [MCP verification](docs/mcp-verification.md) and
+  [deployment verification](docs/deployment-verification.md), including the test that
+  failed.
+- **Independent checks of AI actions:** when the MCP server or the skill reported a
+  result, I checked the records in the application. In Use 3, the report matched the
+  records in the browser, and nothing was changed.
+- **Fresh clone:** the project was installed from GitHub with only the README's setup steps,
+  by Claude Code on the Dev Box and by me on my Mac. All tests passed on both.
+- **Security review:** I reviewed Claude Code's findings, approved the fix, and tested it on
+  the public site after redeploying.
+- **Lesson from the Hermes Lab:** an AI agent's answer is not proof that something happened.
+  Instructions guide an assistant, but a safeguard has to be in code, and results have to
+  be checked independently.
+- **Process and responsibility:** work was done one phase at a time, and Claude Code
+  committed only after my approval. Separate projects on the same server, such as Mini
+  Project 6, were not touched. I reviewed, tested, and understand all generated code
+  before accepting it.
+
+### Phase-by-phase record
 
 - **Phase 0:** Claude Code created the folder structure, the virtual
   environment, `requirements.txt`, `.gitignore`, `.env.example`, and this
@@ -1068,16 +1159,6 @@ coding assistant that runs in the terminal. How it is used:
   and I repeated the test on my Mac. Claude Code then updated this README with the
   findings, the known limitations, and the setup gaps the fresh-clone tests showed, for my
   review.
-- **Review checks:** before each commit, Claude Code shows the tests, the
-  exact files to be committed, and a scan for secrets, database files, and the
-  virtual environment. It also confirmed that the separate Mini Project 6 site
-  on the same server was not touched.
-- **Process:** work is done one phase at a time. I review each phase's output
-  before moving on. Claude Code commits only after I approve, and I push to
-  GitHub myself.
-- **Responsibility:** I review, test, and understand all generated code before
-  I accept it. Design decisions follow my approved project outline and my
-  instructor's feedback.
 
 ## Author
 
