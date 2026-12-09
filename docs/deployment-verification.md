@@ -1,7 +1,9 @@
 # PythonAnywhere Deployment Verification
 
 **The final application is deployed** at <https://bucey02.pythonanywhere.com>. The
-deployment and its tests are in [section 5](#5-final-application-deployed-phase-8).
+deployment and its tests are in [section 5](#5-final-application-deployed-phase-8). Since
+December 9, 2026, it runs commit `de66341`, which has the CSRF fix from the final security
+review. See [the redeployment](#redeployment-with-the-csrf-fix-phase-9).
 
 Sections 1 to 4 are the earlier checks that PythonAnywhere can host the project. They
 were run before Phase 3, except the later-day database check, which was run after
@@ -182,3 +184,26 @@ is not known.
 3. Reload the web app.
 
 This was prepared but not carried out, because the deployment worked.
+
+### Redeployment with the CSRF fix (Phase 9)
+
+- **Performed by:** Adeola Ajayi, on PythonAnywhere, and in Chrome and the Terminal on a Mac
+- **Date:** 2026-12-09
+- **Version deployed:** commit `de66341`, which refuses a CSRF token with non-ASCII
+  characters with 400 instead of a server error
+- **Automated tests of this version:** 235 passed on the Dev Box and on the Mac
+
+| Step | Result | Status |
+|------|--------|--------|
+| Back up the production database to `~/vulntrack_backups/before_de66341.db` | Created privately, integrity ok | ✅ Passed |
+| `git pull` | Now at `de66341`, no local changes. `.env` and the database were not touched | ✅ Passed |
+| Install packages and reload | No broken requirements, reloaded, `/health` ok | ✅ Passed |
+| CSRF fix in public | A non-ASCII token and a wrong token were both refused with 400 | ✅ Passed |
+| Accounts and records kept | `demo1` and `demo2`, their records, due dates, and history were unchanged | ✅ Passed |
+| A valid change | A simulated note was saved on `demo1`'s CVE-2024-3094, and its status and due date stayed the same | ✅ Passed |
+| Error log | One entry, `OSError: write error` at 19:21:21, logged before the public tests. No new errors | ✅ Passed |
+
+The `OSError: write error` entry usually means that a browser closed the connection before
+a response was finished. It is likely unrelated to the security fix.
+
+Screenshots were captured as evidence. They are not stored in this repository.

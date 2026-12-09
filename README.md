@@ -8,7 +8,8 @@ notes, and progress status.
 
 > **Live site:** <https://bucey02.pythonanywhere.com>
 >
-> **Current status:** Phases 1 to 8 are complete. Users can register, log in,
+> **Current status:** Phases 1 to 8 are complete, and Phase 9 (final review) is in progress.
+> Users can register, log in,
 > search live NVD data, import CVEs into their own list, take each one through a
 > remediation workflow, and see on the dashboard what to fix first. An Agent Skill
 > reviews the records and drafts a report, and an MCP server lets an AI assistant
@@ -28,6 +29,16 @@ fix actually happened. This project gives them one place to:
 - track each vulnerability from discovery to remediation, with deadlines,
   overdue alerts, and a history of remediation notes.
 
+### Why the NVD API and Flask
+
+- **NVD API:** I chose the NVD API because it provides standardized and publicly
+  available vulnerability information, including CVE identifiers, descriptions, severity
+  ratings, and CVSS scores. This aligns with my professional experience in system
+  administration, vulnerability management, patch management, and remediation.
+- **Flask:** I chose Flask because it is a lightweight and flexible Python web framework
+  that allows me to implement authentication, database integration, vulnerability
+  tracking, and customized remediation workflows without unnecessary complexity.
+
 ## Instructor Feedback
 
 The instructor **approved the project outline**, with this feedback:
@@ -36,11 +47,16 @@ The instructor **approved the project outline**, with this feedback:
 > this project apart, consider adding a **remediation-status workflow**, a
 > **prioritization model**, or a **defined asset inventory**.
 
+The instructor also asked for clearly defined, reusable Agent Skill steps (review
+records, prioritize remediation, and draft a report), and for my Hermes Lab experience
+to confirm the choice of an MCP server and an Agent Skill.
+
 ### How this project responds
 
 This project differentiates itself by focusing on **what happens after a
 vulnerability is found**: prioritizing it and tracking its remediation. It
-adopts the remediation-status workflow and the prioritization model:
+adopts the remediation-status workflow and the prioritization model. A defined asset
+inventory was not built.
 
 | # | Differentiator | Instructor recommendation it addresses |
 |---|----------------|----------------------------------------|
@@ -53,18 +69,21 @@ adopts the remediation-status workflow and the prioritization model:
 A standard NVD dashboard only *displays* CVE data. This application turns
 that data into a **managed remediation workflow**.
 
-### Final project requirements (Week 13 and Week 15 instructions)
+### Final project requirements (Week 13, 15, and 16 instructions)
 
-The Week 13 and Week 15 final project instructions and the instructor's
-feedback set these requirements, which this plan follows:
+The Week 13, 15, and 16 final project instructions and the instructor's feedback set
+these requirements:
 
-| Requirement | Where it is in the plan |
-|-------------|-------------------------|
-| Differentiate through a **remediation-status workflow** | Phase 4 |
-| Differentiate through a **prioritization model** | Phase 5 |
-| An **Agent Skill** with reusable steps: **review vulnerability records**, **prioritize remediation**, and **draft a report** | First version in Phase 5, connected to the MCP server in Phase 7 |
-| The Agent Skill is **used during development** and that use is **documented** | Phases 5 to 9, recorded in `docs/agent-skill-usage.md` |
-| Graduate students **deploy the application on a public server** (no specific host required) | Phase 8 |
+| Requirement | Where it is met |
+|-------------|-----------------|
+| Differentiate through a **remediation-status workflow** | Phase 4: `app/workflow.py`, with statuses, deadlines, overdue checks, notes, and history |
+| Differentiate through a **prioritization model** | Phase 5: `app/priority.py`, with scores and visible reasons on the list and dashboard |
+| An **Agent Skill** with reusable steps: **review vulnerability records**, **prioritize remediation**, and **draft a report** | `.claude/skills/vulnerability-remediation/SKILL.md`, with one section for each step. First version in Phase 5, connected to the MCP server in Phase 7 |
+| The Agent Skill is **used during development** and that use is **documented** | `docs/agent-skill-usage.md` |
+| An **MCP server** driven by Claude Code (graduate requirement) | Phase 6: `mcp_server.py`, with four tools and approval of every change. Tests in `docs/mcp-verification.md` |
+| Use the **Hermes Lab** to confirm the MCP server and Agent Skill decision | [Why Both an MCP Server and an Agent Skill](#why-both-an-mcp-server-and-an-agent-skill) |
+| Graduate students **deploy the application on a public server** (no specific host required) | Phase 8: <https://bucey02.pythonanywhere.com>, with tests in `docs/deployment-verification.md` |
+| Submit the GitHub link, the deployment link, and a narrated recording together | Phase 9 |
 
 ### Deployment decision
 
@@ -76,8 +95,8 @@ feedback set these requirements, which this plan follows:
   2. **Persistent SQLite storage:** the database file survives app reloads
      and restarts.
 
-  These checks will be run before the NVD client is built (before Phase 3),
-  so a different host can be chosen early if either check fails.
+  These checks were planned before the NVD client was built (before Phase 3),
+  so that a different host could be chosen early if either check failed.
 
   *Update, December 7, 2026:* the NVD check passed. The SQLite file survived a
   new console session and a web app reload; a later-day check is still
@@ -125,7 +144,7 @@ feedback set these requirements, which this plan follows:
 | Agent Skill usage log (`docs/agent-skill-usage.md`) | 🔄 Started (Phase 5), updated with each use |
 | MCP server with four tools (graduate requirement) | ✅ Completed (Phase 6) |
 | Agent Skill connected to the MCP server, with user approval for changes | ✅ Completed (Phase 7) |
-| pytest test suite (234 tests) | ✅ Completed so far |
+| pytest test suite (235 tests) | ✅ Completed so far |
 | Login limit and HTTPS-only header for public use | ✅ Completed (Phase 8) |
 | Public deployment on PythonAnywhere | ✅ Completed (Phase 8) |
 
@@ -268,7 +287,7 @@ Design decisions, based on what the real API returned:
 - **No score yet:** new CVEs often have none. They are `UNKNOWN`, never 0,
   because 0 would suggest that the vulnerability is harmless.
 - **Known exploited:** true when NVD shows that CISA lists the CVE as exploited
-  in real attacks. This is planned as an input to the prioritization model.
+  in real attacks. The prioritization model (Phase 5) uses it.
 - **Input is checked first:** an invalid CVE ID or keyword never reaches NVD.
 - **Clear errors:** timeouts, connection failures, the request limit, a rejected
   API key, and unreadable replies all become an `NVDError` with a message that
@@ -291,7 +310,7 @@ them.
 
 Design decisions:
 
-- **Each user has a separate list.** The app will be public with open
+- **Each user has a separate list.** The app was planned to be public with open
   registration, so a shared list would let any visitor change the data. Every
   query filters by `user_id`, which comes from the session, never from a form.
 - **The server fetches the details again on import.** The form sends only the
@@ -323,7 +342,7 @@ happens **after** a vulnerability is found.
 - **A note is required** for Mitigated, Resolved, and Accepted Risk, so every
   such claim has a recorded explanation.
 - **The rules are in one file** with no web or database code, so that the MCP
-  server will follow the same rules as the website.
+  server follows the same rules as the website.
 
 ### Deadlines and overdue
 
@@ -642,11 +661,16 @@ source venv/bin/activate
 flask run                      # FLASK_APP=run.py is read from .env
 ```
 
-The database tables are created on startup. Register an account at
-`/auth/register`, then log in to open the dashboard.
+Then open <http://127.0.0.1:5000>. The database tables are created on startup. Register
+an account at `/auth/register`, then log in to open the dashboard. Without a `.env` file,
+use `flask --app run.py run`.
 
-Then open <http://127.0.0.1:5000>. Without a `.env` file, use
-`flask --app run.py run`.
+If port 5000 is already in use (on a Mac, often by AirPlay Receiver), start the app on
+another port, such as 5001 or 5002, and open that port instead:
+
+```bash
+flask run --port 5001          # then open http://127.0.0.1:5001
+```
 
 ### When the app is on a remote server
 
@@ -697,12 +721,12 @@ python -m pytest -v
 Every test gets its own temporary database file, so the tests never touch
 the real database in `instance/`. The shared fixtures and login helpers are in
 `tests/conftest.py`. No test contacts NVD: the NVD tests use prepared responses,
-including a real one saved in `tests/data/`. There are 234 tests:
+including a real one saved in `tests/data/`. There are 235 tests:
 
 | File | Tests | What they cover |
 |------|-------|-----------------|
 | `tests/test_app.py` | 16 | App factory and configurations, production secret-key checks, pages, navigation, health check, 404 and 500 pages, security headers |
-| `tests/test_auth.py` | 35 | Registration and its validation rules, login success and failure, one generic login error, the login limit, case-insensitive usernames, logout (POST only), protected dashboard, safe redirects after login, fresh session on login, cookie flags, deleted users, CSRF rejection |
+| `tests/test_auth.py` | 36 | Registration and its validation rules, login success and failure, one generic login error, the login limit, case-insensitive usernames, logout (POST only), protected dashboard, safe redirects after login, fresh session on login, cookie flags, deleted users, CSRF rejection, including malformed tokens |
 | `tests/test_db.py` | 8 | Table creation, re-running the schema keeps data, the `init-db` command, connection cleanup, passwords stored only as salted hashes, unique usernames, SQL injection attempt treated as plain text |
 | `tests/test_nvd.py` | 27 | CVE ID and keyword validation, parsing a real NVD response, choosing the CVSS score, CVEs without a score, newest-first search, optional API key, and every failure message |
 | `tests/test_vulnerabilities.py` | 22 | Login and CSRF required, search by ID and keyword, NVD errors shown, import, altered form data ignored, duplicates, missing scores, escaped output, separate lists for each user |
@@ -712,10 +736,16 @@ including a real one saved in `tests/data/`. There are 234 tests:
 
 ## Planned Implementation
 
-> This is the original plan. The [Feature Status](#feature-status) table shows what
-> has been built so far: the core application, except searching NVD by date range,
-> all five differentiating features, the Agent Skill, and the MCP server.
-> The rest is **not built yet**, and details may change.
+> This is the original plan, kept unchanged for reference. The
+> [Feature Status](#feature-status) table and the "What Was Built" sections describe the
+> result. It differs from the plan in these points:
+>
+> - Searching NVD by **date range** was not built. Search works by CVE ID or keyword.
+> - Default deadlines depend on **severity and known exploitation**, not on the priority
+>   score. The list can be filtered by overdue items, not by a due date.
+> - The prioritization factors and weights were decided in Phase 5.
+> - The MCP server got a fourth tool, `get_vulnerability`, and asks the user to approve
+>   every change.
 
 ### Core Application
 
@@ -832,7 +862,7 @@ finalprojectAdeolaAjayi/
 │   │   └── errors/           # 400.html, 404.html, and 500.html
 │   └── static/
 │       ├── css/style.css     # Responsive styles
-│       └── js/               # Client-side scripts (none yet)
+│       └── js/               # Empty: the app needs no JavaScript
 ├── .claude/skills/vulnerability-remediation/SKILL.md  # Agent Skill
 ├── docs/                     # Agent Skill usage log, verification results
 ├── instance/                 # SQLite database vuln_tracker.db (git-ignored)
@@ -860,22 +890,40 @@ finalprojectAdeolaAjayi/
 
 ## Setup
 
+You need **Python 3.11 or later** (developed with 3.13) and Git. Check with
+`python3 --version`.
+
 ```bash
-# 1. Create and activate a virtual environment
+# 1. Download the code
+git clone https://github.com/Bucey01/finalprojectAdeolaAjayi.git
+cd finalprojectAdeolaAjayi
+
+# 2. Create and activate a virtual environment (it must be named venv)
 python3 -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
 
-# 2. Install dependencies
+# 3. Install dependencies
 pip install -r requirements.txt
 
-# 3. Create your local configuration
+# 4. Create your local configuration
 cp .env.example .env
-# Edit .env: set SECRET_KEY and (optionally) NVD_API_KEY.
-# Generate a strong SECRET_KEY with:
 python -c "import secrets; print(secrets.token_hex(32))"
+# Open .env and replace change-me after SECRET_KEY= with the key printed above.
+# NVD_API_KEY is optional.
 ```
 
+**Keep the key secret.** Do not share it, show it in screenshots or recordings, or commit
+`.env` to GitHub. `.gitignore` already excludes `.env`.
+
 An NVD API key is free: <https://nvd.nist.gov/developers/request-an-api-key>.
+
+Next steps:
+
+- Start the app: [Running the Application](#running-the-application)
+- Run the tests: [Testing](#testing)
+- Connect Claude Code to the MCP server: [Phase 6, Setting it up](#setting-it-up)
+- Use the Agent Skill with the MCP server: [Phase 7](#agent-skill-connected-to-the-mcp-server)
+- Deploy it: [Phase 8](#phase-8-what-was-built)
 
 ## Security Notes
 
@@ -887,6 +935,40 @@ The following are excluded from Git by `.gitignore`:
 - Python caches, logs, and editor files
 
 Only `.env.example`, which holds placeholder values, is committed.
+
+### Final security review (Phase 9)
+
+On December 9, 2026, I had Claude Code review the code, check the packages with
+`pip-audit`, and scan the whole Git history for secrets.
+
+- **Fixed:** a CSRF token with non-ASCII characters, such as `é`, caused a server error
+  instead of being refused. It is now refused with 400 Bad Request. A test covers it, and
+  the fix is deployed.
+- **Packages:** `pip-audit` found no known vulnerabilities on that date.
+- **Git history:** no `.env`, database, or key files, and no production secrets were
+  detected. The only matches were the test password and the testing-only key.
+
+### Known limitations
+
+These are accepted within the scope of this academic project and are documented instead
+of fixed. They should be addressed before any enterprise production use:
+
+1. **Usernames can be discovered.** Registration says when a name is taken, and a failed
+   login is faster for an unknown username (about 4 ms) than for a real one (about 49 ms),
+   because only real passwords are checked. Knowing a username does not give access: the
+   login limit allows 5 attempts per 15 minutes, and passwords have at least 12 characters.
+2. **A copied session cookie works until it expires.** Flask keeps the session in a signed
+   cookie, so logging out cannot cancel a copy taken earlier. The cookie expires after 2
+   hours and is sent only over HTTPS, hidden from scripts, and not sent by other sites.
+   Server-side sessions would fix this, but were too large a change at the end.
+3. **No limit on registrations or NVD searches.** Registration is open so that the site can
+   be reviewed. Without an NVD API key, all users share NVD's limit of about 5 requests per
+   30 seconds, so one heavy user can delay searches for others. A free key raises it to 50.
+4. **The login limit can block a user.** Anyone who enters a user's name with wrong
+   passwords can block that user for 15 minutes, and repeat it.
+5. **The MCP server's approval has limits.** A Claude Code hook could answer the approval
+   form automatically, and an assistant that may run shell commands could open the
+   database file directly. See [Phase 6 security](#security).
 
 ## Development Phases
 
@@ -901,7 +983,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | ✅ Complete  |
 | 7     | Agent Skill connected to the MCP tools, refined from its use log   | ✅ Complete  |
 | 8     | Public deployment on PythonAnywhere                                | ✅ Complete  |
-| 9     | Testing, security review, final documentation, live demo prep      | Not started |
+| 9     | Testing, security review, final documentation, live demo prep      | 🔄 In progress |
 
 **Checkpoint before Phase 3:** test NVD API connectivity and SQLite
 persistence on PythonAnywhere (see [Deployment decision](#deployment-decision)).
@@ -980,6 +1062,12 @@ coding assistant that runs in the terminal. How it is used:
   database, and WSGI commands in the PythonAnywhere Bash console, and changed the settings in
   its Web tab. I checked HTTPS, the headers, and the cookie in the Mac Terminal, and did the
   other public tests in Chrome. Claude Code wrote the documentation from the results I reported.
+- **Phase 9 (in progress):** Claude Code reviewed the security of the code and found the
+  CSRF error, which I approved fixing. It wrote the fix and its test. I redeployed it on
+  PythonAnywhere and tested it in public. Claude Code tested a fresh clone on the Dev Box,
+  and I repeated the test on my Mac. Claude Code then updated this README with the
+  findings, the known limitations, and the setup gaps the fresh-clone tests showed, for my
+  review.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site
