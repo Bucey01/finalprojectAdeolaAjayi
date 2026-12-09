@@ -28,7 +28,7 @@ def check_csrf_token():
     expected = session.get(TOKEN_KEY)
     submitted = request.form.get("csrf_token", "")
     # compare_digest takes the same time whether or not the tokens match
-    if not expected or not hmac.compare_digest(expected, submitted):
+    if not expected or not hmac.compare_digest(expected.encode(), submitted.encode()):
         abort(400, description="Missing or invalid CSRF token.")
 
 

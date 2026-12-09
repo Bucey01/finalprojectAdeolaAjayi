@@ -232,3 +232,11 @@ def test_logout_without_csrf_token_is_rejected(client, auth):
     auth.login()
     assert client.post("/auth/logout").status_code == 400
     assert client.get("/dashboard").status_code == 200  # still logged in
+
+
+def test_csrf_token_with_non_ascii_characters_is_rejected(client):
+    client.get("/auth/login")  # creates a real token in the session
+    response = client.post("/auth/login", data={
+        "csrf_token": "é", "username": "a", "password": "b",
+    })
+    assert response.status_code == 400
