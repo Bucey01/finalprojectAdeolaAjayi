@@ -1,13 +1,17 @@
 # PythonAnywhere Deployment Verification
 
-Checks to confirm that PythonAnywhere can host the final project. They were run
-before Phase 3, except the later-day database check, which was run after Phase 7.
-They use a small throwaway test folder (`~/pa_check`) on PythonAnywhere. The final
-application has **not** been deployed yet.
+**The final application is deployed** at <https://bucey02.pythonanywhere.com>. The
+deployment and its tests are in [section 5](#5-final-application-deployed-phase-8).
+
+Sections 1 to 4 are the earlier checks that PythonAnywhere can host the project. They
+were run before Phase 3, except the later-day database check, which was run after
+Phase 7. They used a small test app in its own folder (`~/pa_check`), and are kept here
+as they were recorded.
 
 - **Account type:** Free
 - **Performed by:** Adeola Ajayi, on PythonAnywhere
-- **Results recorded:** 2026-12-07, and 2026-12-08 for the later-day database check
+- **Results recorded:** 2026-12-07, 2026-12-08 for the later-day database check, and
+  2026-12-09 (UTC) for the final application
 
 ## Summary
 
@@ -17,6 +21,7 @@ application has **not** been deployed yet.
 | 2 | Persistent SQLite storage | ✅ Passed (across console sessions, a web app reload, and a later day) |
 | 3 | Secure environment variable configuration | ✅ Passed |
 | 4 | Flask hosting on a separate public URL | ✅ Passed |
+| 5 | Final application deployed and tested in public | ✅ Passed |
 
 ## 1. Outbound access to the NVD REST API: passed
 
@@ -108,7 +113,72 @@ To confirm: a minimal Flask test app runs over HTTPS at the account's
 | 4c.2. Set the WSGI file and reload | WSGI file saved, Force HTTPS on, reloaded without errors | ✅ Passed |
 | 4d. Open the public URL over HTTPS | `/`: status ok. `/env`: key set, length 64. `/db`: 4 rows, first 2026-12-07T21:24:00.357390+00:00 (unchanged), last 2026-12-07T22:19:18.096338+00:00. HTTPS working; four screenshots captured | ✅ Passed |
 
-- **Public URL:** <https://bucey02.pythonanywhere.com> (currently the throwaway
-  test app, not the final project)
+- **Public URL:** <https://bucey02.pythonanywhere.com> (the test app at the time of these
+  checks, and the final application since Phase 8)
 - **Web app expiry date:** January 7, 2027. Free web apps must be extended from
   the Web tab before this date to stay online.
+
+## 5. Final application deployed (Phase 8)
+
+- **Performed by:** Adeola Ajayi, on PythonAnywhere, and in Chrome and the Terminal on a Mac
+- **AI assistance:** Claude Code wrote the commands and test steps, and this record from the
+  reported results. It had no access to the PythonAnywhere account.
+- **Dates:** 2026-12-08 to 2026-12-09 (UTC)
+- **Version deployed:** commit `400ca23`
+- **Automated tests of this version:** 234 passed on the Dev Box and on the Mac. They were
+  not run on PythonAnywhere.
+- **Data:** the accounts `demo1` and `demo2`. The CVEs are real, but **the remediation was
+  simulated**. No real system was checked or patched.
+
+Screenshots were captured as evidence. They are not stored in this repository.
+
+### Backup of the test app
+
+| Check | Result | Status |
+|-------|--------|--------|
+| Storage before the backup | 20.0 MB of 512 MB used | ✅ Passed |
+| Files and WSGI file copied to `~/pa_check_backup` | Identical to the originals | ✅ Passed |
+| Database copy | Same SHA-256 checksum, integrity ok, 6 rows | ✅ Passed |
+| Private backup | Folder permissions 700, `.env` 600 | ✅ Passed |
+| Test app after the switch | Files unchanged, and its virtual environment is still there | ✅ Passed |
+
+### Installation and settings
+
+| Check | Result | Status |
+|-------|--------|--------|
+| Code cloned from GitHub | Commit `400ca23`, no local changes | ✅ Passed |
+| Separate virtual environment | Python 3.13.1, packages from `requirements.txt`, no broken requirements, 100 MB used in total | ✅ Passed |
+| New `.env` | Permissions 600, ignored by Git. The key has 64 characters, differs from the test app's key, and was never shown | ✅ Passed |
+| Production mode | Debug is off | ✅ Passed |
+| Separate, empty database | Integrity ok, folder permissions 700, file 600 | ✅ Passed |
+| Pages and NVD, tested in a console before going public | Expected status codes, and CVE-2021-44228 retrieved | ✅ Passed |
+
+### Public tests
+
+| # | Check | Result | Status |
+|---|-------|--------|--------|
+| 1 | HTTPS | HTTP redirects to HTTPS. All five security headers are sent, and the cookie is `Secure`, `HttpOnly`, and `SameSite=Lax` | ✅ Passed |
+| 2 | Accounts | A short password was refused. Registration, login, and logout work, and the dashboard needs a login | ✅ Passed |
+| 3 | NVD search | `CVE-123` was refused, `openssl` gave 20 results, and CVE-2024-3094 was found | ✅ Passed |
+| 4 | Import and priority | CVE-2024-3094: priority 50, due 2026-12-24. CVE-2021-44228: priority 80, due 2026-12-23, ranked first. For a tracked CVE, the search showed "Already tracked" instead of the button | ✅ Passed |
+| 5 | Workflow | From Open, only In Progress and Accepted Risk were offered. Later, Resolved without a note was refused, and not recorded in the history | ✅ Passed |
+| 6 | Data after a web app reload | Login, status, due date, and both history entries were kept | ✅ Passed |
+| 7 | Separate users | `demo1` and `demo2` got the 404 page for each other's records, the same page as for a record that does not exist | ✅ Passed |
+| 8 | Login limit | After five wrong passwords for `demo2`, even the right one was refused. `demo1` could log in meanwhile, and `demo2` could after the waiting time | ✅ Passed |
+| 9 | Error page | An unknown address showed the app's 404 page without internal details. The test app's `/db` page is gone (404) | ✅ Passed |
+| 10 | Error log after all tests | 0 lines | ✅ Passed |
+
+**Observation:** Claude Code also sent about a dozen quick requests to the site from the Dev
+Box. The first ones gave the expected results. After that, the Dev Box could not connect to
+any PythonAnywhere address that was tried, while the site still worked on the Mac. The cause
+is not known.
+
+### Going back to the test app
+
+1. Copy the old WSGI file back:
+   `cp ~/pa_check_backup/wsgi_backup.py /var/www/bucey02_pythonanywhere_com_wsgi.py`
+2. In the Web tab, set the virtual environment to `/home/Bucey02/pa_check/venv`, and the
+   source code folder back to its earlier value.
+3. Reload the web app.
+
+This was prepared but not carried out, because the deployment worked.

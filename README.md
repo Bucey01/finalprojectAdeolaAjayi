@@ -6,11 +6,13 @@ A Flask web application for tracking and remediating software vulnerabilities
 by risk, and tracks each one through a remediation workflow with deadlines,
 notes, and progress status.
 
-> **Current status:** Phases 1 to 7 are complete. Users can register, log in,
+> **Live site:** <https://bucey02.pythonanywhere.com>
+>
+> **Current status:** Phases 1 to 8 are complete. Users can register, log in,
 > search live NVD data, import CVEs into their own list, take each one through a
 > remediation workflow, and see on the dashboard what to fix first. An Agent Skill
 > reviews the records and drafts a report, and an MCP server lets an AI assistant
-> read and update them. Features marked ⏳ in the table below are **not built yet**.
+> read and update them.
 
 ---
 
@@ -84,7 +86,10 @@ feedback set these requirements, which this plan follows:
 
   *Update, December 8, 2026:* the later-day check passed, so PythonAnywhere is
   confirmed as the host. See [the deployment checks](docs/deployment-verification.md).
-  The final application has **not** been deployed yet.
+  The final application had **not** been deployed yet at that point.
+
+  *Update, December 9, 2026 (UTC):* the final application is deployed. See
+  [Phase 8](#phase-8-what-was-built).
 - **Separate from Mini Project 6.** The existing FHSU Mini Project 6 website
   stays unchanged. The final project is developed and deployed separately.
 
@@ -121,7 +126,8 @@ feedback set these requirements, which this plan follows:
 | MCP server with four tools (graduate requirement) | ✅ Completed (Phase 6) |
 | Agent Skill connected to the MCP server, with user approval for changes | ✅ Completed (Phase 7) |
 | pytest test suite (234 tests) | ✅ Completed so far |
-| Public deployment (preferred: PythonAnywhere) | ⏳ Planned |
+| Login limit and HTTPS-only header for public use | ✅ Completed (Phase 8) |
+| Public deployment on PythonAnywhere | ✅ Completed (Phase 8) |
 
 ## Phase 1: What Was Built
 
@@ -522,6 +528,71 @@ the project folder, and type, with your own username:
 /vulnerability-remediation Draft a remediation report for the user analyst
 ```
 
+## Phase 8: What Was Built
+
+### Public deployment
+
+The application runs at <https://bucey02.pythonanywhere.com> on a free PythonAnywhere
+account. All [deployment checks and public tests](docs/deployment-verification.md#5-final-application-deployed-phase-8)
+passed. The CVEs in those tests are real, but the remediation was simulated: no real system
+was checked or patched.
+
+| Part | How it is set up |
+|------|------------------|
+| Code | Cloned from this repository, with its own virtual environment |
+| Start | PythonAnywhere's WSGI file loads `.env` from its exact location and calls `create_app("production")`. It contains no secrets |
+| Secrets | A new `SECRET_KEY` in a private `.env` file (permissions 600), which is not in Git |
+| Database | A separate SQLite file in `instance/` (folder 700, file 600) |
+| HTTPS | PythonAnywhere redirects HTTP to HTTPS, and the app tells browsers to keep using it |
+
+The WSGI file, with `USERNAME` in place of the account name:
+
+```python
+import sys
+
+from dotenv import load_dotenv
+
+PROJECT = "/home/USERNAME/finalprojectAdeolaAjayi"
+load_dotenv(PROJECT + "/.env")
+sys.path.insert(0, PROJECT)
+
+from app import create_app
+
+application = create_app("production")
+```
+
+The exact location matters, because `.env` may not be found when the app starts from another
+folder. The file asks for production mode itself, so without a real key the app stops
+instead of starting in debug mode.
+
+### Protection for public use
+
+A [login limit](#authentication-appauthpy) and the `Strict-Transport-Security`
+[header](#security-headers) were added before the site went public. Claude Code wrote them,
+and I reviewed and approved them.
+
+### Limits
+
+- **MCP server:** it does not run on PythonAnywhere. Claude Code starts it on the computer
+  where the project is used, and it works with the database on that computer. I use it on my
+  Mac. It was developed on the university Dev Box and tested there with sample data. Its
+  changes do not appear on the public site.
+- **Open registration:** anyone can create an account, so that the site can be reviewed.
+  Each user sees only their own list. There is no limit on new accounts.
+- **Backups:** the public database is not backed up automatically.
+- **Free account:** the web app expires on January 7, 2027, unless it is extended in the
+  Web tab.
+
+### Updating the site
+
+In a PythonAnywhere console, then **Reload** in the Web tab:
+
+```bash
+cd ~/finalprojectAdeolaAjayi
+git pull
+venv/bin/pip install --no-cache-dir -r requirements.txt
+```
+
 ## Why Both an MCP Server and an Agent Skill
 
 Both are graduate requirements, and I had already planned to use both. My experience in the
@@ -733,7 +804,7 @@ requirements and will be demonstrated live during the final review.**
 
 ## Project Structure
 
-Current structure (Phase 7):
+Current structure (Phase 8):
 
 ```
 finalprojectAdeolaAjayi/
@@ -750,7 +821,7 @@ finalprojectAdeolaAjayi/
 │   ├── cli.py                # `export-vulnerabilities` command for the Agent Skill
 │   ├── vulnerabilities.py    # Database functions for tracked CVEs and history
 │   ├── vulnerability_routes.py  # Search, import, list, and remediation pages
-│   ├── schema.sql            # Tables: users, vulnerabilities, remediation_history
+│   ├── schema.sql            # Tables: users, login_attempts, vulnerabilities, remediation_history
 │   ├── errors.py             # 400, 404, and 500 error handlers
 │   ├── templates/
 │   │   ├── base.html         # Shared layout: navigation, messages, footer
@@ -829,7 +900,7 @@ Only `.env.example`, which holds placeholder values, is committed.
 | 5     | Risk-based prioritization, remediation dashboard, first Agent Skill version | ✅ Complete  |
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | ✅ Complete  |
 | 7     | Agent Skill connected to the MCP tools, refined from its use log   | ✅ Complete  |
-| 8     | Public deployment (preferred: PythonAnywhere)                      | Not started |
+| 8     | Public deployment on PythonAnywhere                                | ✅ Complete  |
 | 9     | Testing, security review, final documentation, live demo prep      | Not started |
 
 **Checkpoint before Phase 3:** test NVD API connectivity and SQLite
@@ -900,6 +971,15 @@ coding assistant that runs in the terminal. How it is used:
   authorize that, and asked for a stricter rule in the skill. I repeated
   [that check](docs/mcp-verification.md#check-5-repeated-passed) with the new rule, and
   Claude stopped without suggesting anything.
+- **Phase 8:** Claude Code proposed the deployment plan, wrote the login limit, the HTTPS
+  header, and 8 tests, and gave me the commands for each step. It ran its own commands only
+  on the university Dev Box: the tests, trial runs of the deployment scripts, the commits I
+  approved, and some read-only requests to the live site. In a trial run of the WSGI file, it
+  found that `.env` might not be found from another folder, and added the exact location.
+  It had no access to my PythonAnywhere account. I ran the backup, installation, secret key,
+  database, and WSGI commands in the PythonAnywhere Bash console, and changed the settings in
+  its Web tab. I checked HTTPS, the headers, and the cookie in the Mac Terminal, and did the
+  other public tests in Chrome. Claude Code wrote the documentation from the results I reported.
 - **Review checks:** before each commit, Claude Code shows the tests, the
   exact files to be committed, and a scan for secrets, database files, and the
   virtual environment. It also confirmed that the separate Mini Project 6 site
