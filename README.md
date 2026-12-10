@@ -8,7 +8,7 @@ notes, and progress status.
 
 > **Live site:** <https://bucey02.pythonanywhere.com>
 >
-> **Current status:** Phases 1 to 8 are complete, and Phase 9 (final review) is in progress.
+> **Current status:** All phases, 1 to 9, are complete.
 > Users can register, log in,
 > search live NVD data, import CVEs into their own list, take each one through a
 > remediation workflow, and see on the dashboard what to fix first. An Agent Skill
@@ -141,10 +141,10 @@ these requirements:
 | Risk-based prioritization with visible reasons | ✅ Completed (Phase 5) |
 | Severity and remediation-status dashboard | ✅ Completed (Phase 5) |
 | Agent Skill, first version: review records, prioritize remediation, draft a report (graduate requirement) | ✅ Completed (Phase 5) |
-| Agent Skill usage log (`docs/agent-skill-usage.md`) | 🔄 Started (Phase 5), updated with each use |
+| Agent Skill usage log (`docs/agent-skill-usage.md`) | ✅ Completed (Phases 5 to 9), three recorded uses |
 | MCP server with four tools (graduate requirement) | ✅ Completed (Phase 6) |
 | Agent Skill connected to the MCP server, with user approval for changes | ✅ Completed (Phase 7) |
-| pytest test suite (235 tests) | ✅ Completed so far |
+| pytest test suite (235 tests) | ✅ Completed |
 | Login limit and HTTPS-only header for public use | ✅ Completed (Phase 8) |
 | Public deployment on PythonAnywhere | ✅ Completed (Phase 8) |
 
@@ -983,7 +983,7 @@ of fixed. They should be addressed before any enterprise production use:
 | 6     | MCP server (retrieve vulnerabilities, update status, add notes)    | ✅ Complete  |
 | 7     | Agent Skill connected to the MCP tools, refined from its use log   | ✅ Complete  |
 | 8     | Public deployment on PythonAnywhere                                | ✅ Complete  |
-| 9     | Testing, security review, final documentation, live demo prep      | 🔄 In progress |
+| 9     | Testing, security review, final documentation, live demo prep      | ✅ Complete  |
 
 **Checkpoint before Phase 3:** test NVD API connectivity and SQLite
 persistence on PythonAnywhere (see [Deployment decision](#deployment-decision)).
@@ -1153,12 +1153,17 @@ section separates what Claude Code did from what I did myself. The
   database, and WSGI commands in the PythonAnywhere Bash console, and changed the settings in
   its Web tab. I checked HTTPS, the headers, and the cookie in the Mac Terminal, and did the
   other public tests in Chrome. Claude Code wrote the documentation from the results I reported.
-- **Phase 9 (in progress):** Claude Code reviewed the security of the code and found the
+- **Phase 9:** Claude Code reviewed the security of the code and found the
   CSRF error, which I approved fixing. It wrote the fix and its test. I redeployed it on
   PythonAnywhere and tested it in public. Claude Code tested a fresh clone on the Dev Box,
   and I repeated the test on my Mac. Claude Code then updated this README with the
   findings, the known limitations, and the setup gaps the fresh-clone tests showed, for my
-  review.
+  review. I ran the Agent Skill a final time with the MCP server (Use 3 in the
+  [usage log](docs/agent-skill-usage.md)), and Claude Code recorded my results. Claude Code
+  prepared a private walkthrough script and submission checklist from the project's
+  documentation, and reorganized this section under the four AI Usage headings. I reviewed
+  both, then recorded, reviewed, and saved the narrated walkthrough myself. The recording
+  is submitted separately, with the repository and deployment links.
 
 ## Author
 
